@@ -1,0 +1,408 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../app/constants.dart';
+import '../../../app/providers.dart';
+import '../../../app/theme/app_spacing.dart';
+import '../../../core/config/env.dart';
+import '../../../shared/models/enums.dart';
+import '../../../shared/providers/weather_providers.dart';
+import '../../../shared/widgets/glass_card.dart';
+import '../../alerts/presentation/alert_controller.dart';
+import '../../auth/presentation/auth_controller.dart';
+import 'settings_controller.dart';
+
+class SettingsScreen extends ConsumerWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(settingsControllerProvider);
+    final controller = ref.read(settingsControllerProvider.notifier);
+    final auth = ref.watch(authControllerProvider);
+    final unread = ref.watch(
+      alertControllerProvider.select((state) => state.unreadCount),
+    );
+    final theme = Theme.of(context);
+    final user = auth.user;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Pengaturan')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(
+          16,
+          4,
+          16,
+          AppSpacing.bottomNavClearance,
+        ),
+        children: [
+          GlassCard(
+            padding: EdgeInsets.zero,
+            blur: false,
+            child: ListTile(
+              leading: CircleAvatar(
+                backgroundColor: theme.colorScheme.primaryContainer,
+                child: Text(
+                  (user?.name.isNotEmpty ?? false)
+                      ? user!.name.substring(0, 1).toUpperCase()
+                      : '?',
+                  style: TextStyle(
+                    color: theme.colorScheme.onPrimaryContainer,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              title: Text(
+                auth.isGuest ? 'Mode Tamu' : (user?.name ?? 'Pengguna'),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              subtitle: Text(
+                auth.isGuest
+                    ? 'Masuk untuk mengaktifkan fitur akun'
+                    : (user?.email ?? '-'),
+              ),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => context.push('/profile'),
+            ),
+          ),
+          if (auth.isGuest) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton(
+                    onPressed: () => context.push('/login'),
+                    child: const Text('Masuk'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => context.push('/register'),
+                    child: const Text('Daftar'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+          _Section(
+            title: 'Satuan',
+            icon: Icons.straighten_rounded,
+            child: Column(
+              children: [
+                _DropdownTile<TemperatureUnit>(
+                  icon: Icons.thermostat_rounded,
+                  label: 'Suhu',
+                  value: settings.temperatureUnit,
+                  items: TemperatureUnit.values,
+                  itemLabel: (e) => e.label,
+                  onChanged: (value) => controller.setTemperatureUnit(value!),
+                ),
+                const Divider(height: 1),
+                _DropdownTile<WindUnit>(
+                  icon: Icons.air_rounded,
+                  label: 'Kecepatan angin',
+                  value: settings.windUnit,
+                  items: WindUnit.values,
+                  itemLabel: (e) => e.label,
+                  onChanged: (value) => controller.setWindUnit(value!),
+                ),
+                const Divider(height: 1),
+                _DropdownTile<PressureUnit>(
+                  icon: Icons.speed_rounded,
+                  label: 'Tekanan udara',
+                  value: settings.pressureUnit,
+                  items: PressureUnit.values,
+                  itemLabel: (e) => e.label,
+                  onChanged: (value) => controller.setPressureUnit(value!),
+                ),
+              ],
+            ),
+          ),
+          _Section(
+            title: 'Tampilan',
+            icon: Icons.palette_outlined,
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Tema aplikasi',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      SegmentedButton<ThemeMode>(
+                        showSelectedIcon: false,
+                        segments: const [
+                          ButtonSegment(
+                            value: ThemeMode.system,
+                            label: Text('Sistem'),
+                            icon: Icon(Icons.brightness_auto_rounded),
+                          ),
+                          ButtonSegment(
+                            value: ThemeMode.light,
+                            label: Text('Terang'),
+                            icon: Icon(Icons.light_mode_outlined),
+                          ),
+                          ButtonSegment(
+                            value: ThemeMode.dark,
+                            label: Text('Gelap'),
+                            icon: Icon(Icons.dark_mode_outlined),
+                          ),
+                        ],
+                        selected: {settings.themeMode},
+                        onSelectionChanged: (selection) =>
+                            controller.setThemeMode(selection.first),
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1),
+                _DropdownTile<int>(
+                  icon: Icons.timer_outlined,
+                  label: 'Interval refresh',
+                  value: settings.refreshIntervalSec,
+                  items: const [15, 30, 60],
+                  itemLabel: (e) => '$e detik',
+                  onChanged: (value) => controller.setRefreshInterval(value!),
+                ),
+              ],
+            ),
+          ),
+          _Section(
+            title: 'Notifikasi & Peringatan',
+            icon: Icons.notifications_outlined,
+            child: Column(
+              children: [
+                SwitchListTile(
+                  secondary: const Icon(Icons.notifications_active_outlined),
+                  title: const Text('Notifikasi lokal'),
+                  subtitle: const Text(
+                    'Kirim notifikasi saat ambang batas terlewati',
+                  ),
+                  value: settings.notificationsEnabled,
+                  onChanged: (value) async {
+                    await controller.setNotificationsEnabled(value);
+                    if (value) {
+                      final granted = await ref
+                          .read(notificationServiceProvider)
+                          .requestPermission();
+                      if (!granted && context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Izin notifikasi belum diberikan. Aktifkan lewat pengaturan sistem.',
+                            ),
+                          ),
+                        );
+                      }
+                    }
+                  },
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.tune_rounded),
+                  title: const Text('Ambang batas'),
+                  subtitle: const Text(
+                    'Atur batas suhu, angin, hujan, tekanan',
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => context.push('/thresholds'),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: Badge(
+                    isLabelVisible: unread > 0,
+                    label: Text('$unread'),
+                    child: const Icon(Icons.history_rounded),
+                  ),
+                  title: const Text('Riwayat peringatan'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => context.push('/alerts'),
+                ),
+              ],
+            ),
+          ),
+          if (Env.useMock)
+            _Section(
+              title: 'Pengembangan (Mock)',
+              icon: Icons.science_outlined,
+              child: Column(
+                children: [
+                  ListTile(
+                    leading: const Icon(Icons.cloud_off_outlined),
+                    title: const Text('Simulasi kondisi API'),
+                    subtitle: const Text(
+                      'Uji tampilan offline dan error tanpa backend',
+                    ),
+                    trailing: DropdownButton<MockScenario>(
+                      value: ref.watch(mockScenarioProvider),
+                      underline: const SizedBox.shrink(),
+                      items: [
+                        for (final scenario in MockScenario.values)
+                          DropdownMenuItem(
+                            value: scenario,
+                            child: Text(scenario.label),
+                          ),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) {
+                          ref.read(mockScenarioProvider.notifier).state = value;
+                          final stationId = ref
+                              .read(settingsControllerProvider)
+                              .selectedStationId;
+                          ref.invalidate(currentWeatherProvider(stationId));
+                        }
+                      },
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                    child: Text(
+                      'Mode mock aktif. Data sensor dihasilkan secara lokal. '
+                      'Gunakan --dart-define=USE_MOCK=false untuk backend nyata.',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          _Section(
+            title: 'Tentang',
+            icon: Icons.info_outline_rounded,
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.cloud_sync_rounded),
+                  title: const Text(AppConstants.appName),
+                  subtitle: const Text('Versi ${AppConstants.appVersion}'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => context.push('/about'),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          OutlinedButton.icon(
+            onPressed: auth.isGuest
+                ? null
+                : () async {
+                    final confirmed = await showDialog<bool>(
+                      context: context,
+                      builder: (context) => AlertDialog(
+                        title: const Text('Keluar'),
+                        content: const Text(
+                          'Yakin ingin keluar dari akun ini?',
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.of(context).pop(false),
+                            child: const Text('Batal'),
+                          ),
+                          FilledButton(
+                            onPressed: () => Navigator.of(context).pop(true),
+                            child: const Text('Keluar'),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (confirmed != true) return;
+                    await ref.read(authControllerProvider.notifier).logout();
+                    if (context.mounted) context.go('/onboarding');
+                  },
+            icon: const Icon(Icons.logout_rounded),
+            label: const Text('Keluar'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: theme.colorScheme.error,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Section extends StatelessWidget {
+  const _Section({
+    required this.title,
+    required this.icon,
+    required this.child,
+  });
+
+  final String title;
+  final IconData icon;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 8),
+            child: Row(
+              children: [
+                Icon(icon, size: 16, color: theme.colorScheme.primary),
+                const SizedBox(width: 6),
+                Text(
+                  title,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          GlassCard(padding: EdgeInsets.zero, blur: false, child: child),
+        ],
+      ),
+    );
+  }
+}
+
+class _DropdownTile<T> extends StatelessWidget {
+  const _DropdownTile({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.items,
+    required this.itemLabel,
+    required this.onChanged,
+  });
+
+  final IconData icon;
+  final String label;
+  final T value;
+  final List<T> items;
+  final String Function(T value) itemLabel;
+  final ValueChanged<T?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      leading: Icon(icon),
+      title: Text(label),
+      trailing: DropdownButton<T>(
+        value: value,
+        underline: const SizedBox.shrink(),
+        items: [
+          for (final item in items)
+            DropdownMenuItem(value: item, child: Text(itemLabel(item))),
+        ],
+        onChanged: onChanged,
+      ),
+    );
+  }
+}

@@ -1,0 +1,74 @@
+import 'package:flutter/material.dart';
+
+import '../../../app/constants.dart';
+import '../../../shared/models/enums.dart';
+
+class AppSettings {
+  const AppSettings({
+    this.temperatureUnit = TemperatureUnit.celsius,
+    this.windUnit = WindUnit.metersPerSecond,
+    this.pressureUnit = PressureUnit.hectopascal,
+    this.themeMode = ThemeMode.system,
+    this.notificationsEnabled = true,
+    this.selectedStationId = AppConstants.defaultStationId,
+    this.refreshIntervalSec = 30,
+  });
+
+  final TemperatureUnit temperatureUnit;
+  final WindUnit windUnit;
+  final PressureUnit pressureUnit;
+  final ThemeMode themeMode;
+  final bool notificationsEnabled;
+  final String selectedStationId;
+  final int refreshIntervalSec;
+
+  factory AppSettings.fromJson(Map<String, dynamic> json) {
+    return AppSettings(
+      temperatureUnit: TemperatureUnit.fromName(
+        json['temperature_unit'] as String?,
+      ),
+      windUnit: WindUnit.fromName(json['wind_unit'] as String?),
+      pressureUnit: PressureUnit.fromName(json['pressure_unit'] as String?),
+      themeMode: switch (json['theme_mode']) {
+        'light' => ThemeMode.light,
+        'dark' => ThemeMode.dark,
+        _ => ThemeMode.system,
+      },
+      notificationsEnabled: json['notifications_enabled'] as bool? ?? true,
+      selectedStationId:
+          json['selected_station_id'] as String? ??
+          AppConstants.defaultStationId,
+      refreshIntervalSec: (json['refresh_interval_sec'] as num?)?.toInt() ?? 30,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'temperature_unit': temperatureUnit.name,
+    'wind_unit': windUnit.name,
+    'pressure_unit': pressureUnit.name,
+    'theme_mode': themeMode.name,
+    'notifications_enabled': notificationsEnabled,
+    'selected_station_id': selectedStationId,
+    'refresh_interval_sec': refreshIntervalSec,
+  };
+
+  AppSettings copyWith({
+    TemperatureUnit? temperatureUnit,
+    WindUnit? windUnit,
+    PressureUnit? pressureUnit,
+    ThemeMode? themeMode,
+    bool? notificationsEnabled,
+    String? selectedStationId,
+    int? refreshIntervalSec,
+  }) {
+    return AppSettings(
+      temperatureUnit: temperatureUnit ?? this.temperatureUnit,
+      windUnit: windUnit ?? this.windUnit,
+      pressureUnit: pressureUnit ?? this.pressureUnit,
+      themeMode: themeMode ?? this.themeMode,
+      notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
+      selectedStationId: selectedStationId ?? this.selectedStationId,
+      refreshIntervalSec: refreshIntervalSec ?? this.refreshIntervalSec,
+    );
+  }
+}
