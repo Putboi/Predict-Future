@@ -30,7 +30,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     _OnboardingData(
       icon: Icons.insights_rounded,
       title: 'Prakiraan Berbasis Machine Learning',
-      description: 'Model Random Forest memperkirakan cuaca 48 jam dan 7 hari ke depan dengan data sensor lokal.',
+      description: 'Model Gradient Boosted Decision Trees memperkirakan cuaca 48 jam dan 7 hari ke depan secara on-device.',
     ),
     _OnboardingData(
       icon: Icons.notifications_active_rounded,
@@ -73,15 +73,20 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   alignment: Alignment.centerLeft,
                   child: Row(
                     children: [
-                      Icon(
-                        Icons.cloud_sync_rounded,
-                        color: theme.colorScheme.primary,
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: Image.asset(
+                          'assets/images/app_logo.png',
+                          width: 34,
+                          height: 34,
+                          fit: BoxFit.cover,
+                        ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 10),
                       Text(
                         AppConstants.appName,
                         style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
                     ],

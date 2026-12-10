@@ -4,6 +4,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/config/env.dart';
+import '../core/update/app_updater.dart';
 import '../features/auth/data/auth_repository.dart';
 import '../features/settings/data/settings_repository.dart';
 import '../features/settings/presentation/settings_controller.dart';
@@ -66,6 +67,10 @@ final dioProvider = Provider<Dio>((ref) {
 
 final weatherMlPredictorProvider = Provider<WeatherMlPredictor>((ref) {
   return WeatherMlPredictor();
+});
+
+final appUpdaterServiceProvider = Provider<AppUpdaterService>((ref) {
+  return AppUpdaterService();
 });
 
 final mlModelInfoProvider = FutureProvider<MlModelInfo>((ref) async {

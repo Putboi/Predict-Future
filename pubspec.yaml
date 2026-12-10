@@ -1,7 +1,7 @@
 ﻿name: predict
-description: "CuacaKu IoT - Flutter weather station app (mockable)."
+description: "Predict Future - IoT & AI Weather Forecasting App."
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.1.0+2
 
 environment:
   sdk: ^3.13.5
@@ -33,3 +33,4 @@ flutter:
   uses-material-design: true
   assets:
     - assets/ml/weather_model.json
+    - assets/images/app_logo.png

@@ -6,6 +6,7 @@ import '../../../app/constants.dart';
 import '../../../app/providers.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../core/config/env.dart';
+import '../../../core/update/update_dialog.dart';
 import '../../../shared/models/enums.dart';
 import '../../../shared/providers/weather_providers.dart';
 import '../../../shared/widgets/glass_card.dart';
@@ -339,16 +340,61 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
           _Section(
-            title: 'Tentang',
+            title: 'Tentang & Pembaruan',
             icon: Icons.info_outline_rounded,
             child: Column(
               children: [
                 ListTile(
-                  leading: const Icon(Icons.cloud_sync_rounded),
+                  leading: ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Image.asset(
+                      'assets/images/app_logo.png',
+                      width: 28,
+                      height: 28,
+                      fit: BoxFit.cover,
+                    ),
+                  ),
                   title: const Text(AppConstants.appName),
                   subtitle: const Text('Versi ${AppConstants.appVersion}'),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => context.push('/about'),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.system_update_rounded),
+                  title: const Text('Cek pembaruan aplikasi'),
+                  subtitle: const Text(
+                    'Auto-update via Firebase & GitHub Releases',
+                  ),
+                  trailing: const Icon(Icons.refresh_rounded),
+                  onTap: () async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    messenger.showSnackBar(
+                      const SnackBar(
+                        content: Text('Mengecek pembaruan terbaru...'),
+                        duration: Duration(seconds: 2),
+                      ),
+                    );
+                    final updater = ref.read(appUpdaterServiceProvider);
+                    final info = await updater.checkForUpdate();
+                    if (!context.mounted) return;
+                    if (info != null && info.isNewerThanCurrent) {
+                      await showAppUpdateDialog(
+                        context,
+                        updateInfo: info,
+                        updater: updater,
+                      );
+                    } else {
+                      messenger.hideCurrentSnackBar();
+                      messenger.showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            '${AppConstants.appName} sudah versi terbaru (v${AppConstants.appVersion}).',
+                          ),
+                        ),
+                      );
+                    }
+                  },
                 ),
               ],
             ),

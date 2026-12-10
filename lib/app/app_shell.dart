@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../core/update/update_dialog.dart';
 import '../features/alerts/presentation/alert_controller.dart';
 import '../shared/widgets/app_bottom_nav.dart';
+import 'providers.dart';
 
-class AppShell extends ConsumerWidget {
+class AppShell extends ConsumerStatefulWidget {
   const AppShell({
     super.key,
     required this.currentLocation,
@@ -15,21 +17,50 @@ class AppShell extends ConsumerWidget {
   final String currentLocation;
   final Widget child;
 
+  @override
+  ConsumerState<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends ConsumerState<AppShell> {
+  static bool _checkedUpdateThisSession = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_checkedUpdateThisSession) {
+      _checkedUpdateThisSession = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _checkForUpdateSilently();
+      });
+    }
+  }
+
+  Future<void> _checkForUpdateSilently() async {
+    try {
+      final updater = ref.read(appUpdaterServiceProvider);
+      final info = await updater.checkForUpdate();
+      if (!mounted || info == null || !info.isNewerThanCurrent) return;
+      await showAppUpdateDialog(context, updateInfo: info, updater: updater);
+    } catch (_) {
+      // Silent: jangan ganggu pengguna jika offline saat cek update.
+    }
+  }
+
   int get _index {
-    if (currentLocation.startsWith('/forecast')) return 1;
-    if (currentLocation.startsWith('/charts')) return 2;
-    if (currentLocation.startsWith('/settings')) return 3;
+    if (widget.currentLocation.startsWith('/forecast')) return 1;
+    if (widget.currentLocation.startsWith('/charts')) return 2;
+    if (widget.currentLocation.startsWith('/settings')) return 3;
     return 0;
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final unread = ref.watch(
       alertControllerProvider.select((state) => state.unreadCount),
     );
     return Scaffold(
       extendBody: true,
-      body: child,
+      body: widget.child,
       bottomNavigationBar: AppBottomNav(
         selectedIndex: _index,
         onSelected: (index) {

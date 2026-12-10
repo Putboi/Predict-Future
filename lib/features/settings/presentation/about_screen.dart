@@ -44,23 +44,24 @@ class AboutScreen extends ConsumerWidget {
           const SizedBox(height: 8),
           Center(
             child: Container(
-              width: 88,
-              height: 88,
+              width: 92,
+              height: 92,
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    theme.colorScheme.primary,
-                    theme.colorScheme.primary.withValues(alpha: 0.6),
-                  ],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
                 borderRadius: BorderRadius.circular(24),
+                boxShadow: [
+                  BoxShadow(
+                    color: theme.colorScheme.primary.withValues(alpha: 0.28),
+                    blurRadius: 20,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
               ),
-              child: const Icon(
-                Icons.cloud_sync_rounded,
-                size: 48,
-                color: Colors.white,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(24),
+                child: Image.asset(
+                  'assets/images/app_logo.png',
+                  fit: BoxFit.cover,
+                ),
               ),
             ),
           ),
@@ -206,7 +207,7 @@ class AboutScreen extends ConsumerWidget {
           const SizedBox(height: 24),
           Center(
             child: Text(
-              '© 2026 CuacaKu IoT • Tugas Besar IoT',
+              '© 2026 ${AppConstants.appName} • Tugas Besar IoT',
               style: theme.textTheme.labelSmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
