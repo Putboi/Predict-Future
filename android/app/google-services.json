@@ -1,0 +1,106 @@
+{
+  "project_info": {
+    "project_number": "233401974832",
+    "firebase_url": "https://esiot2026-bfdd2-default-rtdb.asia-southeast1.firebasedatabase.app",
+    "project_id": "esiot2026-bfdd2",
+    "storage_bucket": "esiot2026-bfdd2.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:233401974832:android:70f8d96a2f777b9cbd2df5",
+        "android_client_info": {
+          "package_name": "com.esiot.kontrolled"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA-gDjcfte--Li9nXJvAOhFSlM1lIMmE9Y"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:233401974832:android:71b3fccb8ad092ccbd2df5",
+        "android_client_info": {
+          "package_name": "com.esiot.monitoringpasien"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA-gDjcfte--Li9nXJvAOhFSlM1lIMmE9Y"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:233401974832:android:6082b8c76f5a4fb5bd2df5",
+        "android_client_info": {
+          "package_name": "com.example.apk_1"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA-gDjcfte--Li9nXJvAOhFSlM1lIMmE9Y"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:233401974832:android:85d341551e2ef2a0bd2df5",
+        "android_client_info": {
+          "package_name": "com.example.flutter_application_rs"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA-gDjcfte--Li9nXJvAOhFSlM1lIMmE9Y"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:233401974832:android:a3c892947e9cbe60bd2df5",
+        "android_client_info": {
+          "package_name": "com.example.predict"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA-gDjcfte--Li9nXJvAOhFSlM1lIMmE9Y"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,32 +1,41 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/constants.dart';
+import '../../../app/providers.dart';
 import '../../../core/config/env.dart';
+import 'settings_controller.dart';
 
-class AboutScreen extends StatelessWidget {
+class AboutScreen extends ConsumerWidget {
   const AboutScreen({super.key});
 
   static const _hardware = [
-    ('ESP32', 'Mikrokontroler dengan Wi-Fi'),
-    ('DHT21 / DHT22', 'Sensor suhu dan kelembapan'),
-    ('BMP180 / BMP280', 'Sensor tekanan udara (I2C)'),
-    ('Anemometer', 'Sensor kecepatan angin'),
-    ('LDR + 10 kΩ', 'Sensor intensitas cahaya'),
-    ('FC-37 / YL-83', 'Sensor deteksi hujan'),
+    ('ESP32 Sensor Sender', 'Node pembaca 5 sensor cuaca via ESP-NOW'),
+    ('ESP32 Gateway Receiver', 'Penerima ESP-NOW & pengirim ke Firebase RTDB'),
+    ('DHT22', 'Sensor suhu (°C) dan kelembapan udara (%)'),
+    ('BMP180 (I2C)', 'Sensor tekanan barometrik (hPa)'),
+    ('Anemometer (Interrupt)', 'Sensor kecepatan angin (m/s)'),
+    ('LDR + 10 kΩ', 'Sensor intensitas cahaya (lux)'),
+    ('Rain Sensor FC-37 / YL-83', 'Sensor deteksi & intensitas hujan (%)'),
   ];
 
   static const _features = [
-    'Dashboard cuaca real-time dari stasiun IoT',
-    'Prakiraan 7 hari dan 48 jam berbasis Random Forest',
-    'Grafik riwayat multi-parameter 1 jam - 30 hari',
-    'Peringatan lokal dengan ambang batas yang dapat diatur',
-    'Mode offline dengan data cache terakhir',
-    'Dukungan mode mock tanpa backend',
+    'Monitoring live ESP32 tiap 5 detik via Firebase Realtime Database',
+    'Prediksi 7 hari & 48 jam on-device dengan Gradient Boosted Decision Trees',
+    'Lab Simulasi "What-If" interaktif untuk menguji respons model ML',
+    'Grafik riwayat multi-parameter + ekspor CSV langsung ke clipboard',
+    'Peringatan cuaca real-time berbasis sensor & prediksi hujan ML',
+    'Switch cepat Live Firebase ↔ Mode Mock untuk presentasi',
   ];
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final useMock = ref.watch(
+      settingsControllerProvider.select((s) => s.useMockData),
+    );
+    final modelInfoAsync = ref.watch(mlModelInfoProvider);
+
     return Scaffold(
       appBar: AppBar(title: const Text('Tentang Aplikasi')),
       body: ListView(
@@ -78,8 +87,9 @@ class AboutScreen extends StatelessWidget {
               padding: const EdgeInsets.all(16),
               child: Text(
                 'Aplikasi stasiun cuaca IoT untuk memantau kondisi cuaca real-time '
-                'dari sensor ESP32 serta menampilkan prakiraan berbasis Machine Learning. '
-                'Dibangun sebagai tugas besar mata kuliah Internet of Things.',
+                'dari dua mikrokontroler ESP32 (ESP-NOW → Firebase Realtime Database) '
+                'serta memprediksi cuaca hingga 7 hari ke depan secara on-device '
+                'menggunakan Machine Learning.',
                 style: theme.textTheme.bodyMedium?.copyWith(height: 1.5),
               ),
             ),
@@ -141,26 +151,37 @@ class AboutScreen extends StatelessWidget {
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Random Forest Regressor (100 estimator)',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
+              child: modelInfoAsync.when(
+                data: (info) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      info.algorithm,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Target: suhu, kelembapan, kecepatan angin, dan tekanan udara. '
-                    'Model di-retrain berkala dengan data historis dan data sensor lokal. '
-                    'Metrik evaluasi: MAE, RMSE, dan R².',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      height: 1.5,
+                    const SizedBox(height: 6),
+                    Text(
+                      'Versi: ${info.modelVersion}\n'
+                      'Dataset: ${info.datasetSource} (${info.hourlyRows} baris per jam, ${info.datasetRange})\n'
+                      'Evaluasi Holdout 2025 (rata-rata 7 hari):\n'
+                      '• MAE Suhu: ${info.avgTempMae.toStringAsFixed(2)} °C\n'
+                      '• MAE Kelembapan: ${info.avgHumidityMae.toStringAsFixed(1)}%\n'
+                      '• MAE Tekanan: ${info.avgPressureMae.toStringAsFixed(2)} hPa\n'
+                      '• MAE Angin: ${info.avgWindMae.toStringAsFixed(2)} m/s\n'
+                      '• Akurasi Hujan: ${(info.avgRainAccuracy * 100).toStringAsFixed(1)}% (ROC-AUC ${info.avgRainRocAuc.toStringAsFixed(3)})',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        height: 1.55,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
+                loading: () => const LinearProgressIndicator(),
+                error: (_, _) => const Text(
+                  'Gradient Boosted Decision Trees (GBDT) On-Device',
+                ),
               ),
             ),
           ),
@@ -168,17 +189,17 @@ class AboutScreen extends StatelessWidget {
           Card(
             child: ListTile(
               leading: Icon(
-                Env.useMock
+                useMock
                     ? Icons.science_outlined
                     : Icons.cloud_done_outlined,
               ),
               title: Text(
-                Env.useMock ? 'Mode Mock aktif' : 'Terhubung ke backend',
+                useMock ? 'Mode Mock aktif' : 'Terhubung ke Firebase RTDB',
               ),
               subtitle: Text(
-                Env.useMock
-                    ? 'Data dihasilkan lokal tanpa backend'
-                    : 'Base URL: ${Env.baseUrl}',
+                useMock
+                    ? 'Data dihasilkan lokal untuk demo'
+                    : Env.firebaseDbUrl,
               ),
             ),
           ),

@@ -42,4 +42,7 @@ class SettingsController extends StateNotifier<AppSettings> {
 
   Future<void> setRefreshInterval(int seconds) =>
       _persist(state.copyWith(refreshIntervalSec: seconds));
+
+  Future<void> setUseMockData(bool useMock) =>
+      _persist(state.copyWith(useMockData: useMock));
 }

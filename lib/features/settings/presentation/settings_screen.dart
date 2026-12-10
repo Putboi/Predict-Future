@@ -167,9 +167,11 @@ class SettingsScreen extends ConsumerWidget {
                 _DropdownTile<int>(
                   icon: Icons.timer_outlined,
                   label: 'Interval refresh',
-                  value: settings.refreshIntervalSec,
-                  items: const [15, 30, 60],
-                  itemLabel: (e) => '$e detik',
+                  value: [5, 15, 30, 60].contains(settings.refreshIntervalSec)
+                      ? settings.refreshIntervalSec
+                      : 5,
+                  items: const [5, 15, 30, 60],
+                  itemLabel: (e) => e == 5 ? '5 detik (Live)' : '$e detik',
                   onChanged: (value) => controller.setRefreshInterval(value!),
                 ),
               ],
@@ -229,17 +231,62 @@ class SettingsScreen extends ConsumerWidget {
               ],
             ),
           ),
-          if (Env.useMock)
-            _Section(
-              title: 'Pengembangan (Mock)',
-              icon: Icons.science_outlined,
-              child: Column(
-                children: [
+          _Section(
+            title: 'Sumber Data & Demo',
+            icon: Icons.cloud_sync_rounded,
+            child: Column(
+              children: [
+                SwitchListTile(
+                  secondary: Icon(
+                    settings.useMockData
+                        ? Icons.science_outlined
+                        : Icons.sensors_rounded,
+                  ),
+                  title: Text(
+                    settings.useMockData
+                        ? 'Mode Mock (Simulasi Lokal)'
+                        : 'Live ESP32 (Firebase RTDB)',
+                  ),
+                  subtitle: Text(
+                    settings.useMockData
+                        ? 'Data cuaca disimulasikan lokal tanpa internet'
+                        : 'Membaca data sensor live dari Firebase + prediksi GBDT',
+                  ),
+                  value: !settings.useMockData,
+                  onChanged: (liveEnabled) async {
+                    await controller.setUseMockData(!liveEnabled);
+                    final stationId = settings.selectedStationId;
+                    ref.invalidate(currentWeatherProvider(stationId));
+                    ref.invalidate(
+                      hourlyForecastProvider((stationId: stationId, hours: 24)),
+                    );
+                    ref.invalidate(
+                      hourlyForecastProvider((stationId: stationId, hours: 48)),
+                    );
+                    ref.invalidate(
+                      dailyForecastProvider((stationId: stationId, days: 7)),
+                    );
+                    ref.invalidate(selectedStationProvider);
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            liveEnabled
+                                ? 'Beralih ke Live ESP32 (Firebase RTDB).'
+                                : 'Beralih ke Mode Mock untuk demo lokal.',
+                          ),
+                        ),
+                      );
+                    }
+                  },
+                ),
+                if (settings.useMockData) ...[
+                  const Divider(height: 1),
                   ListTile(
                     leading: const Icon(Icons.cloud_off_outlined),
-                    title: const Text('Simulasi kondisi API'),
+                    title: const Text('Simulasi kondisi stasiun'),
                     subtitle: const Text(
-                      'Uji tampilan offline dan error tanpa backend',
+                      'Uji tampilan offline dan error saat presentasi',
                     ),
                     trailing: DropdownButton<MockScenario>(
                       value: ref.watch(mockScenarioProvider),
@@ -262,19 +309,35 @@ class SettingsScreen extends ConsumerWidget {
                       },
                     ),
                   ),
+                ] else ...[
+                  const Divider(height: 1),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                    child: Text(
-                      'Mode mock aktif. Data sensor dihasilkan secara lokal. '
-                      'Gunakan --dart-define=USE_MOCK=false untuk backend nyata.',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.link_rounded,
+                          size: 16,
+                          color: theme.colorScheme.primary,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            Env.firebaseDbUrl,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
-              ),
+              ],
             ),
+          ),
           _Section(
             title: 'Tentang',
             icon: Icons.info_outline_rounded,

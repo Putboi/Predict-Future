@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../../app/providers.dart';
-import '../../core/config/env.dart';
 import '../../features/settings/presentation/settings_controller.dart';
 import '../models/current_weather.dart';
 import '../models/enums.dart';
@@ -76,8 +75,8 @@ final currentWeatherProvider = FutureProvider.autoDispose
         }
         return weather;
       } catch (_) {
-        if (Env.useMock &&
-            ref.read(mockScenarioProvider) == MockScenario.error) {
+        final isMock = ref.read(settingsControllerProvider).useMockData;
+        if (isMock && ref.read(mockScenarioProvider) == MockScenario.error) {
           rethrow;
         }
         final cached = cache.loadCurrent(stationId);
@@ -101,8 +100,8 @@ final hourlyForecastProvider = FutureProvider.autoDispose
         await cache.saveJson(key, bundle.toJson());
         return bundle;
       } catch (_) {
-        if (Env.useMock &&
-            ref.read(mockScenarioProvider) == MockScenario.error) {
+        final isMock = ref.read(settingsControllerProvider).useMockData;
+        if (isMock && ref.read(mockScenarioProvider) == MockScenario.error) {
           rethrow;
         }
         final cached = cache.loadJson(key);
@@ -126,8 +125,8 @@ final dailyForecastProvider = FutureProvider.autoDispose
         await cache.saveJson(key, bundle.toJson());
         return bundle;
       } catch (_) {
-        if (Env.useMock &&
-            ref.read(mockScenarioProvider) == MockScenario.error) {
+        final isMock = ref.read(settingsControllerProvider).useMockData;
+        if (isMock && ref.read(mockScenarioProvider) == MockScenario.error) {
           rethrow;
         }
         final cached = cache.loadJson(key);
@@ -157,8 +156,8 @@ final historyProvider = FutureProvider.autoDispose
         await cache.saveJsonList(key, points.map((e) => e.toJson()).toList());
         return points;
       } catch (_) {
-        if (Env.useMock &&
-            ref.read(mockScenarioProvider) == MockScenario.error) {
+        final isMock = ref.read(settingsControllerProvider).useMockData;
+        if (isMock && ref.read(mockScenarioProvider) == MockScenario.error) {
           rethrow;
         }
         final cached = cache.loadJsonList(key);

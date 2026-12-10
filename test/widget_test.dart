@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:predict/app/providers.dart';
 import 'package:predict/features/dashboard/presentation/dashboard_screen.dart';
+import 'package:predict/shared/data/mock_weather_repository.dart';
 
 void main() {
   testWidgets('Dashboard renders sensor sections in mock mode', (tester) async {
@@ -15,6 +16,9 @@ void main() {
       ProviderScope(
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
+          weatherRepositoryProvider.overrideWithValue(
+            MockWeatherRepository(prefs: prefs),
+          ),
         ],
         child: const MaterialApp(home: DashboardScreen()),
       ),

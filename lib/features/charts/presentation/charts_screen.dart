@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme/app_colors.dart';
@@ -10,6 +11,7 @@ import '../../../core/error/app_exception.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/weather_visuals.dart';
 import '../../../shared/models/enums.dart';
+import '../../../shared/models/sensor_point.dart';
 import '../../../shared/providers/weather_providers.dart';
 import '../../../shared/widgets/animated_number.dart';
 import '../../../shared/widgets/glass_card.dart';
@@ -77,6 +79,113 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
     return result;
   }
 
+  Future<void> _exportCsv({
+    required BuildContext context,
+    required String stationId,
+    required SensorParameter param,
+    required HistoryRange range,
+    required List<SensorPoint> points,
+    required AppSettings settings,
+  }) async {
+    if (points.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Belum ada data riwayat untuk diekspor.')),
+      );
+      return;
+    }
+
+    final unit = _unitFor(param, settings);
+    final buffer = StringBuffer(
+      'timestamp,station_id,parameter,value,unit\n',
+    );
+    for (final p in points) {
+      final converted = _convert(param, p.value, settings);
+      buffer.writeln(
+        '${p.time.toIso8601String()},$stationId,${param.apiParam},${converted.toStringAsFixed(2)},$unit',
+      );
+    }
+    final csv = buffer.toString();
+    await Clipboard.setData(ClipboardData(text: csv));
+
+    if (!context.mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Row(
+          children: [
+            const Icon(Icons.table_view_rounded, size: 22),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Ekspor CSV (${param.label} • ${range.label})',
+                style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${points.length} baris data sudah disalin ke clipboard. Kamu bisa langsung tempel (paste) ke Excel / Google Sheets / file .csv.',
+                style: Theme.of(ctx).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 10),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 220),
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Theme.of(ctx).colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: SingleChildScrollView(
+                    child: SelectableText(
+                      csv,
+                      style: const TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 11,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Tutup'),
+          ),
+          FilledButton.icon(
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: csv));
+              if (ctx.mounted) {
+                Navigator.of(ctx).pop();
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      'CSV (${points.length} baris) disalin ke clipboard.',
+                    ),
+                  ),
+                );
+              }
+            },
+            icon: const Icon(Icons.copy_rounded, size: 16),
+            label: const Text('Salin Ulang'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final settings = ref.watch(settingsControllerProvider);
@@ -92,6 +201,18 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
       appBar: AppBar(
         title: const Text('Grafik Sensor'),
         actions: [
+          IconButton(
+            tooltip: 'Ekspor data ke CSV',
+            onPressed: () => _exportCsv(
+              context: context,
+              stationId: stationId,
+              param: param,
+              range: range,
+              points: historyAsync.valueOrNull ?? const [],
+              settings: settings,
+            ),
+            icon: const Icon(Icons.download_rounded),
+          ),
           IconButton(
             tooltip: _showTable ? 'Tampilkan grafik' : 'Tampilkan tabel',
             onPressed: () => setState(() => _showTable = !_showTable),

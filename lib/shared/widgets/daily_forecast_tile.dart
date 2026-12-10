@@ -18,6 +18,7 @@ class DailyForecastTile extends StatelessWidget {
     this.onTap,
     this.minScale = 16,
     this.maxScale = 40,
+    this.confidenceLabel,
   });
 
   final DailyForecast day;
@@ -25,6 +26,7 @@ class DailyForecastTile extends StatelessWidget {
   final VoidCallback? onTap;
   final double minScale;
   final double maxScale;
+  final String? confidenceLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -85,13 +87,45 @@ class DailyForecastTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    day.condition.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: AppColors.textSecondary(brightness),
-                    ),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          day.condition.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: AppColors.textSecondary(brightness),
+                          ),
+                        ),
+                      ),
+                      if (confidenceLabel != null) ...[
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 5,
+                            vertical: 1,
+                          ),
+                          decoration: BoxDecoration(
+                            color: (confidenceLabel == 'Tinggi'
+                                    ? AppColors.successOf(brightness)
+                                    : AppColors.primary(brightness))
+                                .withValues(alpha: 0.13),
+                            borderRadius: BorderRadius.circular(AppRadius.pill),
+                          ),
+                          child: Text(
+                            confidenceLabel!,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w700,
+                              color: confidenceLabel == 'Tinggi'
+                                  ? AppColors.successOf(brightness)
+                                  : AppColors.primary(brightness),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                   const SizedBox(height: 5),
                   Row(

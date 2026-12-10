@@ -15,6 +15,8 @@ class SensorMetricCard extends StatelessWidget {
     required this.accent,
     this.onTap,
     this.subtitle,
+    this.progress,
+    this.statusLabel,
   });
 
   final IconData icon;
@@ -24,11 +26,14 @@ class SensorMetricCard extends StatelessWidget {
   final Color accent;
   final VoidCallback? onTap;
   final String? subtitle;
+  final double? progress;
+  final String? statusLabel;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final brightness = theme.brightness;
+    final clampedProgress = progress?.clamp(0.0, 1.0);
 
     return PressableScale(
       onTap: onTap,
@@ -39,17 +44,17 @@ class SensorMetricCard extends StatelessWidget {
         padding: const EdgeInsets.all(13),
         decoration: BoxDecoration(
           color: theme.colorScheme.surface.withValues(
-            alpha: brightness == Brightness.dark ? 0.55 : 0.78,
+            alpha: brightness == Brightness.dark ? 0.55 : 0.80,
           ),
           borderRadius: BorderRadius.circular(AppRadius.tile),
           border: Border.all(
             color: brightness == Brightness.dark
                 ? Colors.white.withValues(alpha: 0.08)
-                : Colors.white.withValues(alpha: 0.8),
+                : Colors.white.withValues(alpha: 0.85),
           ),
           boxShadow: [
             BoxShadow(
-              color: accent.withValues(alpha: 0.10),
+              color: accent.withValues(alpha: 0.11),
               blurRadius: 18,
               offset: const Offset(0, 6),
             ),
@@ -61,8 +66,8 @@ class SensorMetricCard extends StatelessWidget {
               right: -18,
               top: -22,
               child: Container(
-                width: 64,
-                height: 64,
+                width: 66,
+                height: 66,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: accent.withValues(alpha: 0.10),
@@ -76,15 +81,15 @@ class SensorMetricCard extends StatelessWidget {
                 Row(
                   children: [
                     Container(
-                      width: 30,
-                      height: 30,
+                      width: 28,
+                      height: 28,
                       decoration: BoxDecoration(
                         color: accent.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(9),
                       ),
-                      child: Icon(icon, size: 17, color: accent),
+                      child: Icon(icon, size: 16, color: accent),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 7),
                     Expanded(
                       child: Text(
                         label,
@@ -104,13 +109,13 @@ class SensorMetricCard extends StatelessWidget {
                   children: [
                     Flexible(
                       child: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 350),
+                        duration: const Duration(milliseconds: 320),
                         transitionBuilder: (child, animation) {
                           return FadeTransition(
                             opacity: animation,
                             child: SlideTransition(
                               position: Tween<Offset>(
-                                begin: const Offset(0, 0.25),
+                                begin: const Offset(0, 0.22),
                                 end: Offset.zero,
                               ).animate(animation),
                               child: child,
@@ -143,16 +148,64 @@ class SensorMetricCard extends StatelessWidget {
                     ),
                   ],
                 ),
-                if (subtitle != null) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: AppColors.textSecondary(brightness),
+                if (clampedProgress != null || statusLabel != null || subtitle != null) ...[
+                  const SizedBox(height: 6),
+                  if (clampedProgress != null)
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(99),
+                      child: Container(
+                        height: 5,
+                        color: accent.withValues(alpha: 0.15),
+                        alignment: Alignment.centerLeft,
+                        child: AnimatedFractionallySizedBox(
+                          duration: const Duration(milliseconds: 450),
+                          curve: Curves.easeOutCubic,
+                          widthFactor: clampedProgress.clamp(0.05, 1.0),
+                          child: Container(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: [
+                                  accent.withValues(alpha: 0.72),
+                                  accent,
+                                ],
+                              ),
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
+                  if (statusLabel != null || subtitle != null) ...[
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        if (statusLabel != null)
+                          Expanded(
+                            child: Text(
+                              statusLabel!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: accent,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 11,
+                              ),
+                            ),
+                          ),
+                        if (subtitle != null && statusLabel == null)
+                          Expanded(
+                            child: Text(
+                              subtitle!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: AppColors.textSecondary(brightness),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
                 ],
               ],
             ),

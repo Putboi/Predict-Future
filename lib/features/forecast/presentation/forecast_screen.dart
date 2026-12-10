@@ -5,10 +5,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/providers.dart';
+import '../../../app/theme/app_colors.dart';
+import '../../../app/theme/app_radius.dart';
 import '../../../app/theme/app_spacing.dart';
+import '../../../app/theme/app_typography.dart';
 import '../../../core/error/app_exception.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/weather_visuals.dart';
+import '../../../shared/ml/weather_ml_predictor.dart';
 import '../../../shared/models/enums.dart';
 import '../../../shared/models/forecasts.dart';
 import '../../../shared/providers/weather_providers.dart';
@@ -21,6 +25,7 @@ import '../../auth/presentation/auth_controller.dart';
 import '../../settings/domain/app_settings.dart';
 import '../../settings/presentation/settings_controller.dart';
 import 'daily_detail_sheet.dart';
+import 'ml_what_if_sheet.dart';
 
 class ForecastScreen extends ConsumerStatefulWidget {
   const ForecastScreen({super.key});
@@ -123,6 +128,10 @@ class _ForecastScreenState extends ConsumerState<ForecastScreen>
     final hourlyAsync = ref.watch(
       hourlyForecastProvider((stationId: stationId, hours: 48)),
     );
+    final currentWeather = ref
+        .watch(currentWeatherProvider(stationId))
+        .valueOrNull;
+    final modelInfoAsync = ref.watch(mlModelInfoProvider);
     final isAdmin = ref.watch(
       authControllerProvider.select((state) => state.isAdmin),
     );
@@ -132,6 +141,15 @@ class _ForecastScreenState extends ConsumerState<ForecastScreen>
       appBar: AppBar(
         title: const Text('Prakiraan Cuaca'),
         actions: [
+          IconButton(
+            tooltip: 'Lab Simulasi ML (What-If)',
+            onPressed: () => showMlWhatIfSheet(
+              context,
+              initialWeather: currentWeather,
+              temperatureUnit: settings.temperatureUnit,
+            ),
+            icon: const Icon(Icons.science_outlined),
+          ),
           IconButton(
             tooltip: 'Pilih tanggal',
             onPressed: () => _pickDate(
@@ -162,8 +180,14 @@ class _ForecastScreenState extends ConsumerState<ForecastScreen>
             onRefresh: () => _refresh(stationId),
             child: _DailyTab(
               daysAsync: dailyAsync,
+              modelInfoAsync: modelInfoAsync,
               settings: settings,
               onRefresh: () => _refresh(stationId),
+              onOpenWhatIf: () => showMlWhatIfSheet(
+                context,
+                initialWeather: currentWeather,
+                temperatureUnit: settings.temperatureUnit,
+              ),
             ),
           ),
           RefreshIndicator(
@@ -184,13 +208,17 @@ class _ForecastScreenState extends ConsumerState<ForecastScreen>
 class _DailyTab extends StatelessWidget {
   const _DailyTab({
     required this.daysAsync,
+    required this.modelInfoAsync,
     required this.settings,
     required this.onRefresh,
+    required this.onOpenWhatIf,
   });
 
   final AsyncValue<DailyForecastBundle> daysAsync;
+  final AsyncValue<MlModelInfo> modelInfoAsync;
   final AppSettings settings;
   final Future<void> Function() onRefresh;
+  final VoidCallback onOpenWhatIf;
 
   @override
   Widget build(BuildContext context) {
@@ -245,6 +273,19 @@ class _DailyTab extends StatelessWidget {
             AppSpacing.bottomNavClearance,
           ),
           children: [
+            if (days.isNotEmpty) ...[
+              SectionHeader(
+                title: 'Tren Suhu & Peluang Hujan 7 Hari',
+                icon: Icons.insights_rounded,
+                actionLabel: 'Simulasi ML',
+                onAction: onOpenWhatIf,
+              ),
+              _SevenDayCombinedChart(
+                days: days,
+                temperatureUnit: settings.temperatureUnit,
+              ),
+              const SizedBox(height: 18),
+            ],
             SectionHeader(
               title: 'Prakiraan 7 Hari',
               icon: Icons.calendar_month_rounded,
@@ -283,6 +324,7 @@ class _DailyTab extends StatelessWidget {
                       temperatureUnit: settings.temperatureUnit,
                       minScale: minScale,
                       maxScale: maxScale,
+                      confidenceLabel: i < 3 ? 'Tinggi' : 'Sedang',
                       onTap: () => showDailyDetailSheet(
                         context,
                         days[i],
@@ -292,6 +334,15 @@ class _DailyTab extends StatelessWidget {
                   ],
                 ],
               ),
+            ),
+            const SizedBox(height: 18),
+            modelInfoAsync.when(
+              data: (info) => _MlModelMetricsCard(
+                info: info,
+                onOpenWhatIf: onOpenWhatIf,
+              ),
+              loading: () => const SizedBox.shrink(),
+              error: (_, _) => const SizedBox.shrink(),
             ),
             const SizedBox(height: 16),
             _ModelFooter(
@@ -480,6 +531,413 @@ class _HourlyTab extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+class _SevenDayCombinedChart extends StatelessWidget {
+  const _SevenDayCombinedChart({
+    required this.days,
+    required this.temperatureUnit,
+  });
+
+  final List<DailyForecast> days;
+  final TemperatureUnit temperatureUnit;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final brightness = theme.brightness;
+    final maxSpots = [
+      for (var i = 0; i < days.length; i++)
+        FlSpot(
+          i.toDouble(),
+          convertTemperature(days[i].tempMaxC, temperatureUnit),
+        ),
+    ];
+    final minSpots = [
+      for (var i = 0; i < days.length; i++)
+        FlSpot(
+          i.toDouble(),
+          convertTemperature(days[i].tempMinC, temperatureUnit),
+        ),
+    ];
+    final allTemps = [
+      ...maxSpots.map((s) => s.y),
+      ...minSpots.map((s) => s.y),
+    ];
+    final minY = allTemps.reduce(math.min) - 2;
+    final maxY = allTemps.reduce(math.max) + 2;
+
+    return GlassCard(
+      padding: const EdgeInsets.fromLTRB(12, 16, 14, 14),
+      blur: false,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              _LegendDot(
+                color: parameterColor(SensorParameter.temperature),
+                label: 'Suhu Maks',
+              ),
+              const SizedBox(width: 14),
+              _LegendDot(
+                color: AppColors.primary(brightness),
+                label: 'Suhu Min',
+              ),
+              const Spacer(),
+              Text(
+                temperatureUnit.symbol,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: AppColors.textSecondary(brightness),
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 155,
+            child: LineChart(
+              LineChartData(
+                minY: minY,
+                maxY: maxY,
+                gridData: FlGridData(
+                  show: true,
+                  drawVerticalLine: false,
+                  horizontalInterval: ((maxY - minY) / 3).clamp(1, 20),
+                  getDrawingHorizontalLine: (_) => FlLine(
+                    color: theme.colorScheme.outlineVariant.withValues(
+                      alpha: 0.35,
+                    ),
+                    strokeWidth: 1,
+                  ),
+                ),
+                borderData: FlBorderData(show: false),
+                titlesData: FlTitlesData(
+                  topTitles: const AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
+                  rightTitles: const AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
+                  leftTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      reservedSize: 34,
+                      getTitlesWidget: (v, _) => Text(
+                        '${v.toStringAsFixed(0)}°',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: AppColors.textSecondary(brightness),
+                          fontFeatures: AppTypography.tabular,
+                        ),
+                      ),
+                    ),
+                  ),
+                  bottomTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      interval: 1,
+                      getTitlesWidget: (v, _) {
+                        final idx = v.round();
+                        if (idx < 0 || idx >= days.length) {
+                          return const SizedBox.shrink();
+                        }
+                        return Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Text(
+                            dayName(days[idx].date).substring(0, 3),
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: AppColors.textSecondary(brightness),
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+                lineBarsData: [
+                  LineChartBarData(
+                    spots: maxSpots,
+                    isCurved: true,
+                    color: parameterColor(SensorParameter.temperature),
+                    barWidth: 2.6,
+                    dotData: const FlDotData(show: true),
+                    belowBarData: BarAreaData(
+                      show: true,
+                      color: parameterColor(
+                        SensorParameter.temperature,
+                      ).withValues(alpha: 0.10),
+                    ),
+                  ),
+                  LineChartBarData(
+                    spots: minSpots,
+                    isCurved: true,
+                    color: AppColors.primary(brightness),
+                    barWidth: 2.2,
+                    dashArray: [5, 4],
+                    dotData: const FlDotData(show: true),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          const Divider(height: 1),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              const Icon(
+                Icons.water_drop_rounded,
+                size: 14,
+                color: AppColors.accentHumidity,
+              ),
+              const SizedBox(width: 5),
+              Text(
+                'Peluang Hujan Harian',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textSecondary(brightness),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              for (final d in days)
+                Expanded(
+                  child: Column(
+                    children: [
+                      Text(
+                        '${d.rainProbabilityPct.toStringAsFixed(0)}%',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.accentHumidity,
+                          fontFeatures: AppTypography.tabular,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Container(
+                        width: 14,
+                        height: 36,
+                        alignment: Alignment.bottomCenter,
+                        decoration: BoxDecoration(
+                          color: AppColors.accentHumidity.withValues(
+                            alpha: 0.12,
+                          ),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: FractionallySizedBox(
+                          heightFactor: (d.rainProbabilityPct / 100).clamp(
+                            0.08,
+                            1.0,
+                          ),
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: d.rainProbabilityPct >= 60
+                                  ? AppColors.accentRain
+                                  : AppColors.accentHumidity,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        dayName(d.date).substring(0, 3),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          fontSize: 10,
+                          color: AppColors.textSecondary(brightness),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LegendDot extends StatelessWidget {
+  const _LegendDot({required this.color, required this.label});
+
+  final Color color;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 9,
+          height: 9,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 5),
+        Text(
+          label,
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _MlModelMetricsCard extends StatelessWidget {
+  const _MlModelMetricsCard({
+    required this.info,
+    required this.onOpenWhatIf,
+  });
+
+  final MlModelInfo info;
+  final VoidCallback onOpenWhatIf;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final brightness = theme.brightness;
+
+    return GlassCard(
+      padding: const EdgeInsets.all(14),
+      blur: false,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.primary.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  Icons.psychology_rounded,
+                  size: 20,
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      info.algorithm,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      '${info.datasetSource} • ${info.hourlyRows} baris (${info.datasetRange})',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: AppColors.textSecondary(brightness),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _MetricChip(
+                label: 'MAE Suhu',
+                value: '${info.avgTempMae.toStringAsFixed(2)} °C',
+                color: parameterColor(SensorParameter.temperature),
+              ),
+              _MetricChip(
+                label: 'MAE Lembap',
+                value: '${info.avgHumidityMae.toStringAsFixed(1)}%',
+                color: parameterColor(SensorParameter.humidity),
+              ),
+              _MetricChip(
+                label: 'MAE Tekanan',
+                value: '${info.avgPressureMae.toStringAsFixed(2)} hPa',
+                color: parameterColor(SensorParameter.pressure),
+              ),
+              _MetricChip(
+                label: 'Akurasi Hujan',
+                value: '${(info.avgRainAccuracy * 100).toStringAsFixed(1)}%',
+                color: AppColors.successOf(brightness),
+              ),
+              _MetricChip(
+                label: 'ROC-AUC',
+                value: info.avgRainRocAuc.toStringAsFixed(3),
+                color: AppColors.primary(brightness),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.tonalIcon(
+              onPressed: onOpenWhatIf,
+              icon: const Icon(Icons.science_rounded, size: 18),
+              label: const Text('Uji Simulasi "What-If" Sensor'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MetricChip extends StatelessWidget {
+  const _MetricChip({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  final String label;
+  final String value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.11),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        border: Border.all(color: color.withValues(alpha: 0.25)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: theme.textTheme.labelSmall?.copyWith(
+              fontSize: 10,
+              color: AppColors.textSecondary(theme.brightness),
+            ),
+          ),
+          Text(
+            value,
+            style: theme.textTheme.labelMedium?.copyWith(
+              fontWeight: FontWeight.w800,
+              color: color,
+              fontFeatures: AppTypography.tabular,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

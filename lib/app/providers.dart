@@ -6,10 +6,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../core/config/env.dart';
 import '../features/auth/data/auth_repository.dart';
 import '../features/settings/data/settings_repository.dart';
+import '../features/settings/presentation/settings_controller.dart';
+import '../shared/data/firebase_weather_repository.dart';
 import '../shared/data/mock_weather_repository.dart';
 import '../shared/data/remote_weather_repository.dart';
 import '../shared/data/weather_cache.dart';
 import '../shared/data/weather_repository.dart';
+import '../shared/ml/weather_ml_predictor.dart';
 import '../shared/models/enums.dart';
 
 final sharedPreferencesProvider = Provider<SharedPreferences>((ref) {
@@ -61,11 +64,31 @@ final dioProvider = Provider<Dio>((ref) {
   return dio;
 });
 
+final weatherMlPredictorProvider = Provider<WeatherMlPredictor>((ref) {
+  return WeatherMlPredictor();
+});
+
+final mlModelInfoProvider = FutureProvider<MlModelInfo>((ref) async {
+  return ref.watch(weatherMlPredictorProvider).getModelInfo();
+});
+
 final weatherRepositoryProvider = Provider<WeatherRepository>((ref) {
-  if (Env.useMock) {
-    return MockWeatherRepository(
-      prefs: ref.watch(sharedPreferencesProvider),
-      scenario: ref.watch(mockScenarioProvider),
+  final useMockData = ref.watch(
+    settingsControllerProvider.select((s) => s.useMockData),
+  );
+  final mockFallback = MockWeatherRepository(
+    prefs: ref.watch(sharedPreferencesProvider),
+    scenario: ref.watch(mockScenarioProvider),
+  );
+  if (useMockData) {
+    return mockFallback;
+  }
+  if (Env.useFirebase) {
+    return FirebaseWeatherRepository(
+      dio: ref.watch(dioProvider),
+      databaseUrl: Env.firebaseDbUrl,
+      fallback: mockFallback,
+      mlPredictor: ref.watch(weatherMlPredictorProvider),
     );
   }
   return RemoteWeatherRepository(ref.watch(dioProvider));

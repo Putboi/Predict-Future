@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/constants.dart';
+import '../../../core/config/env.dart';
 import '../../../shared/models/enums.dart';
 
 class AppSettings {
@@ -11,7 +12,8 @@ class AppSettings {
     this.themeMode = ThemeMode.system,
     this.notificationsEnabled = true,
     this.selectedStationId = AppConstants.defaultStationId,
-    this.refreshIntervalSec = 30,
+    this.refreshIntervalSec = 5,
+    this.useMockData = Env.useMock,
   });
 
   final TemperatureUnit temperatureUnit;
@@ -21,6 +23,7 @@ class AppSettings {
   final bool notificationsEnabled;
   final String selectedStationId;
   final int refreshIntervalSec;
+  final bool useMockData;
 
   factory AppSettings.fromJson(Map<String, dynamic> json) {
     return AppSettings(
@@ -38,7 +41,8 @@ class AppSettings {
       selectedStationId:
           json['selected_station_id'] as String? ??
           AppConstants.defaultStationId,
-      refreshIntervalSec: (json['refresh_interval_sec'] as num?)?.toInt() ?? 30,
+      refreshIntervalSec: (json['refresh_interval_sec'] as num?)?.toInt() ?? 5,
+      useMockData: json['use_mock_data'] as bool? ?? Env.useMock,
     );
   }
 
@@ -50,6 +54,7 @@ class AppSettings {
     'notifications_enabled': notificationsEnabled,
     'selected_station_id': selectedStationId,
     'refresh_interval_sec': refreshIntervalSec,
+    'use_mock_data': useMockData,
   };
 
   AppSettings copyWith({
@@ -60,6 +65,7 @@ class AppSettings {
     bool? notificationsEnabled,
     String? selectedStationId,
     int? refreshIntervalSec,
+    bool? useMockData,
   }) {
     return AppSettings(
       temperatureUnit: temperatureUnit ?? this.temperatureUnit,
@@ -69,6 +75,7 @@ class AppSettings {
       notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
       selectedStationId: selectedStationId ?? this.selectedStationId,
       refreshIntervalSec: refreshIntervalSec ?? this.refreshIntervalSec,
+      useMockData: useMockData ?? this.useMockData,
     );
   }
 }

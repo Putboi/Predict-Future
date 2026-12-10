@@ -44,19 +44,25 @@ class DashboardScreen extends ConsumerStatefulWidget {
 
 class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   Timer? _timer;
-  int _timerSeconds = 30;
+  Timer? _clockTimer;
+  int _timerSeconds = 5;
   bool _refreshing = false;
+  DateTime _nowTick = DateTime.now();
 
   @override
   void initState() {
     super.initState();
     _timerSeconds = ref.read(settingsControllerProvider).refreshIntervalSec;
     _startTimer(_timerSeconds);
+    _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() => _nowTick = DateTime.now());
+    });
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    _clockTimer?.cancel();
     super.dispose();
   }
 
@@ -187,6 +193,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       weather: weather,
                       unread: unread,
                       refreshing: _refreshing,
+                      nowTick: _nowTick,
+                      isMockMode: settings.useMockData,
+                      refreshIntervalSec: settings.refreshIntervalSec,
                       onRefresh: _onRefresh,
                       onOpenStations: () => context.push('/station-picker'),
                       onOpenAlerts: () => context.push('/alerts'),
@@ -317,6 +326,19 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             ),
           ),
         ),
+        const SizedBox(height: 14),
+        EntranceAnimation(
+          delay: const Duration(milliseconds: 340),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: _HardwareHealthCard(
+              weather: weather,
+              nowTick: _nowTick,
+              isMockMode: settings.useMockData,
+              refreshIntervalSec: settings.refreshIntervalSec,
+            ),
+          ),
+        ),
         const SizedBox(height: 22),
         EntranceAnimation(
           delay: const Duration(milliseconds: 360),
@@ -398,6 +420,9 @@ class _DashboardHeader extends StatelessWidget {
     required this.weather,
     required this.unread,
     required this.refreshing,
+    required this.nowTick,
+    required this.isMockMode,
+    required this.refreshIntervalSec,
     required this.onRefresh,
     required this.onOpenStations,
     required this.onOpenAlerts,
@@ -406,9 +431,19 @@ class _DashboardHeader extends StatelessWidget {
   final CurrentWeather? weather;
   final int unread;
   final bool refreshing;
+  final DateTime nowTick;
+  final bool isMockMode;
+  final int refreshIntervalSec;
   final Future<void> Function() onRefresh;
   final VoidCallback onOpenStations;
   final VoidCallback onOpenAlerts;
+
+  String _liveUpdatedLabel(DateTime updatedAt) {
+    final diffSec = nowTick.difference(updatedAt).inSeconds;
+    if (diffSec < 3) return 'Baru saja';
+    if (diffSec < 60) return '$diffSec detik lalu';
+    return relativeTime(updatedAt);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -461,11 +496,37 @@ class _DashboardHeader extends StatelessWidget {
                       children: [
                         if (weather != null)
                           StatusPill(online: weather!.isOnline, compact: true),
-                        if (weather != null) const SizedBox(width: 8),
+                        if (weather != null) const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: (isMockMode
+                                    ? AppColors.warning
+                                    : AppColors.primary(brightness))
+                                .withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(AppRadius.pill),
+                          ),
+                          child: Text(
+                            isMockMode
+                                ? 'MOCK'
+                                : 'LIVE ${refreshIntervalSec}d',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: isMockMode
+                                  ? AppColors.warning
+                                  : AppColors.primary(brightness),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
                         Flexible(
                           child: Text(
                             weather != null
-                                ? 'Diperbarui ${relativeTime(weather!.updatedAt)}'
+                                ? _liveUpdatedLabel(weather!.updatedAt)
                                 : 'Mengambil data sensor...',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -769,6 +830,47 @@ class _SensorGrid extends StatelessWidget {
   final PressureUnit pressureUnit;
   final ValueChanged<SensorParameter> onOpenChart;
 
+  String _tempStatus(double c) {
+    if (c < 23) return 'Sejuk';
+    if (c < 29) return 'Nyaman';
+    if (c < 33) return 'Hangat';
+    return 'Panas';
+  }
+
+  String _humidityStatus(double pct) {
+    if (pct < 45) return 'Kering';
+    if (pct <= 75) return 'Ideal';
+    return 'Lembap tinggi';
+  }
+
+  String _windBeaufort(double ms) {
+    if (ms < 0.5) return 'Tenang (Bft 0)';
+    if (ms < 3.3) return 'Sepoi ringan';
+    if (ms < 7.9) return 'Angin sedang';
+    return 'Angin kencang';
+  }
+
+  String _pressureStatus(double hpa) {
+    if (hpa <= 0) return 'Belum terbaca';
+    if (hpa < 1005) return 'Rendah • Potensi hujan';
+    if (hpa <= 1015) return 'Normal';
+    return 'Tinggi • Cerah stabil';
+  }
+
+  String _lightStatus(double lux) {
+    if (lux < 100) return 'Gelap / Malam';
+    if (lux < 8000) return 'Redup / Mendung';
+    if (lux < 35000) return 'Terang';
+    return 'Cahaya terik';
+  }
+
+  String _rainStatus(bool detected, double pct) {
+    if (!detected && pct < 15) return 'Sensor kering';
+    if (pct < 40) return 'Gerimis ringan';
+    if (pct < 70) return 'Hujan sedang';
+    return 'Hujan lebat';
+  }
+
   @override
   Widget build(BuildContext context) {
     final lightValue = weather.lightLux >= 1000
@@ -782,7 +884,7 @@ class _SensorGrid extends StatelessWidget {
       physics: const NeverScrollableScrollPhysics(),
       crossAxisSpacing: 10,
       mainAxisSpacing: 10,
-      childAspectRatio: 1.48,
+      childAspectRatio: 1.24,
       children: [
         SensorMetricCard(
           icon: Icons.thermostat_rounded,
@@ -790,9 +892,11 @@ class _SensorGrid extends StatelessWidget {
           value: convertTemperature(
             weather.temperatureC,
             temperatureUnit,
-          ).toStringAsFixed(0),
+          ).toStringAsFixed(1),
           unit: temperatureUnit.symbol,
           accent: parameterColor(SensorParameter.temperature),
+          progress: ((weather.temperatureC - 15) / 28).clamp(0.0, 1.0),
+          statusLabel: _tempStatus(weather.temperatureC),
           onTap: () => onOpenChart(SensorParameter.temperature),
         ),
         SensorMetricCard(
@@ -801,6 +905,8 @@ class _SensorGrid extends StatelessWidget {
           value: weather.humidityPct.toStringAsFixed(0),
           unit: '%',
           accent: parameterColor(SensorParameter.humidity),
+          progress: (weather.humidityPct / 100).clamp(0.0, 1.0),
+          statusLabel: _humidityStatus(weather.humidityPct),
           onTap: () => onOpenChart(SensorParameter.humidity),
         ),
         SensorMetricCard(
@@ -809,6 +915,8 @@ class _SensorGrid extends StatelessWidget {
           value: convertWind(weather.windSpeedMs, windUnit).toStringAsFixed(1),
           unit: windUnit.symbol,
           accent: parameterColor(SensorParameter.wind),
+          progress: (weather.windSpeedMs / 15).clamp(0.0, 1.0),
+          statusLabel: _windBeaufort(weather.windSpeedMs),
           onTap: () => onOpenChart(SensorParameter.wind),
         ),
         SensorMetricCard(
@@ -820,6 +928,8 @@ class _SensorGrid extends StatelessWidget {
           ).toStringAsFixed(0),
           unit: pressureUnit.symbol,
           accent: parameterColor(SensorParameter.pressure),
+          progress: ((weather.pressureHpa - 990) / 35).clamp(0.0, 1.0),
+          statusLabel: _pressureStatus(weather.pressureHpa),
           onTap: () => onOpenChart(SensorParameter.pressure),
         ),
         SensorMetricCard(
@@ -828,6 +938,8 @@ class _SensorGrid extends StatelessWidget {
           value: lightValue,
           unit: lightUnit,
           accent: parameterColor(SensorParameter.light),
+          progress: (weather.lightLux / 80000).clamp(0.0, 1.0),
+          statusLabel: _lightStatus(weather.lightLux),
           onTap: () => onOpenChart(SensorParameter.light),
         ),
         SensorMetricCard(
@@ -838,9 +950,189 @@ class _SensorGrid extends StatelessWidget {
               ? '${weather.rainIntensityPct.toStringAsFixed(0)}%'
               : 'kering',
           accent: parameterColor(SensorParameter.rain),
+          progress: (weather.rainIntensityPct / 100).clamp(0.0, 1.0),
+          statusLabel: _rainStatus(
+            weather.rainDetected,
+            weather.rainIntensityPct,
+          ),
           onTap: () => onOpenChart(SensorParameter.rain),
         ),
       ],
+    );
+  }
+}
+
+class _HardwareHealthCard extends StatelessWidget {
+  const _HardwareHealthCard({
+    required this.weather,
+    required this.nowTick,
+    required this.isMockMode,
+    required this.refreshIntervalSec,
+  });
+
+  final CurrentWeather weather;
+  final DateTime nowTick;
+  final bool isMockMode;
+  final int refreshIntervalSec;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final brightness = theme.brightness;
+    final ageSec = nowTick.difference(weather.updatedAt).inSeconds.clamp(0, 99999);
+    final ageText = ageSec < 60
+        ? '${ageSec}d lalu'
+        : relativeTime(weather.updatedAt);
+
+    final sensors = [
+      (
+        'DHT22',
+        weather.temperatureC > 0 && weather.humidityPct > 0,
+        '${weather.temperatureC.toStringAsFixed(1)}° / ${weather.humidityPct.toStringAsFixed(0)}%',
+      ),
+      (
+        'BMP180',
+        weather.pressureHpa > 800,
+        weather.pressureHpa > 800
+            ? '${weather.pressureHpa.toStringAsFixed(0)} hPa'
+            : 'Cek I2C',
+      ),
+      (
+        'Anemometer',
+        weather.windSpeedMs >= 0,
+        '${weather.windSpeedMs.toStringAsFixed(1)} m/s',
+      ),
+      (
+        'LDR',
+        weather.lightLux >= 0,
+        weather.lightLux >= 1000
+            ? '${(weather.lightLux / 1000).toStringAsFixed(1)}k lux'
+            : '${weather.lightLux.toStringAsFixed(0)} lux',
+      ),
+      (
+        'Rain FC-37',
+        true,
+        weather.rainDetected
+            ? 'Basah ${weather.rainIntensityPct.toStringAsFixed(0)}%'
+            : 'Kering',
+      ),
+    ];
+
+    final activeCount = sensors.where((s) => s.$2).length;
+
+    return GlassCard(
+      padding: const EdgeInsets.all(14),
+      blur: false,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.primary.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  Icons.memory_rounded,
+                  size: 17,
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Kesehatan Hardware ESP32',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary(brightness),
+                      ),
+                    ),
+                    Text(
+                      isMockMode
+                          ? 'Simulasi lokal • $activeCount/5 sensor aktif'
+                          : 'ESP-NOW → Firebase • Sync tiap ${refreshIntervalSec}d • $ageText',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: AppColors.textSecondary(brightness),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: (activeCount == sensors.length
+                          ? AppColors.successOf(brightness)
+                          : AppColors.warning)
+                      .withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                ),
+                child: Text(
+                  '$activeCount/5 OK',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: activeCount == sensors.length
+                        ? AppColors.successOf(brightness)
+                        : AppColors.warning,
+                    fontFeatures: AppTypography.tabular,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final s in sensors)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: (s.$2 ? AppColors.successOf(brightness) : AppColors.warning)
+                        .withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                    border: Border.all(
+                      color: (s.$2 ? AppColors.successOf(brightness) : AppColors.warning)
+                          .withValues(alpha: 0.28),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 6,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: s.$2 ? AppColors.successOf(brightness) : AppColors.warning,
+                        ),
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        '${s.$1} • ${s.$3}',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textPrimary(brightness),
+                          fontFeatures: AppTypography.tabular,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
