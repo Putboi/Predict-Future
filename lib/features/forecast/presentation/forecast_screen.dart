@@ -17,6 +17,7 @@ import '../../../shared/models/enums.dart';
 import '../../../shared/models/forecasts.dart';
 import '../../../shared/providers/weather_providers.dart';
 import '../../../shared/widgets/daily_forecast_tile.dart';
+import '../../../shared/widgets/explainable_ai_card.dart';
 import '../../../shared/widgets/glass_card.dart';
 import '../../../shared/widgets/line_series_chart.dart';
 import '../../../shared/widgets/section_header.dart';
@@ -132,6 +133,13 @@ class _ForecastScreenState extends ConsumerState<ForecastScreen>
         .watch(currentWeatherProvider(stationId))
         .valueOrNull;
     final modelInfoAsync = ref.watch(mlModelInfoProvider);
+    final selectedXaiHorizon = ref.watch(selectedXaiHorizonProvider);
+    final xaiAsync = ref.watch(
+      mlExplanationProvider((
+        stationId: stationId,
+        horizonDay: selectedXaiHorizon,
+      )),
+    );
     final isAdmin = ref.watch(
       authControllerProvider.select((state) => state.isAdmin),
     );
@@ -181,6 +189,11 @@ class _ForecastScreenState extends ConsumerState<ForecastScreen>
             child: _DailyTab(
               daysAsync: dailyAsync,
               modelInfoAsync: modelInfoAsync,
+              xaiAsync: xaiAsync,
+              selectedXaiHorizon: selectedXaiHorizon,
+              onXaiHorizonChanged: (day) {
+                ref.read(selectedXaiHorizonProvider.notifier).state = day;
+              },
               settings: settings,
               onRefresh: () => _refresh(stationId),
               onOpenWhatIf: () => showMlWhatIfSheet(
@@ -209,6 +222,9 @@ class _DailyTab extends StatelessWidget {
   const _DailyTab({
     required this.daysAsync,
     required this.modelInfoAsync,
+    required this.xaiAsync,
+    required this.selectedXaiHorizon,
+    required this.onXaiHorizonChanged,
     required this.settings,
     required this.onRefresh,
     required this.onOpenWhatIf,
@@ -216,6 +232,9 @@ class _DailyTab extends StatelessWidget {
 
   final AsyncValue<DailyForecastBundle> daysAsync;
   final AsyncValue<MlModelInfo> modelInfoAsync;
+  final AsyncValue<MlPredictionExplanation?> xaiAsync;
+  final int selectedXaiHorizon;
+  final ValueChanged<int> onXaiHorizonChanged;
   final AppSettings settings;
   final Future<void> Function() onRefresh;
   final VoidCallback onOpenWhatIf;
@@ -336,6 +355,20 @@ class _DailyTab extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 18),
+            xaiAsync.when(
+              data: (explanation) => explanation == null
+                  ? const SizedBox.shrink()
+                  : Padding(
+                      padding: const EdgeInsets.only(bottom: 18),
+                      child: ExplainableAiCard(
+                        explanation: explanation,
+                        selectedHorizon: selectedXaiHorizon,
+                        onHorizonChanged: onXaiHorizonChanged,
+                      ),
+                    ),
+              loading: () => const SizedBox.shrink(),
+              error: (_, _) => const SizedBox.shrink(),
+            ),
             modelInfoAsync.when(
               data: (info) => _MlModelMetricsCard(
                 info: info,

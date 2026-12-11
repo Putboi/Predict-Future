@@ -13,6 +13,7 @@ import '../../../app/theme/app_typography.dart';
 import '../../../core/error/app_exception.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/weather_visuals.dart';
+import '../../../shared/ml/micro_storm_fusion.dart';
 import '../../../shared/models/current_weather.dart';
 import '../../../shared/models/enums.dart';
 import '../../../shared/models/forecasts.dart';
@@ -24,6 +25,7 @@ import '../../../shared/widgets/entrance_animation.dart';
 import '../../../shared/widgets/glass_card.dart';
 import '../../../shared/widgets/hourly_strip.dart';
 import '../../../shared/widgets/insight_card.dart';
+import '../../../shared/widgets/micro_storm_radar_card.dart';
 import '../../../shared/widgets/section_header.dart';
 import '../../../shared/widgets/sensor_metric_card.dart';
 import '../../../shared/widgets/state_views.dart';
@@ -163,6 +165,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final dailyAsync = ref.watch(
       dailyForecastProvider((stationId: stationId, days: 7)),
     );
+    final pressureDelta3h =
+        ref.watch(pressureDelta3hProvider(stationId)).valueOrNull ?? 0.0;
     final weather = currentAsync.valueOrNull;
     final unread = ref.watch(
       alertControllerProvider.select((state) => state.unreadCount),
@@ -219,6 +223,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     hourlyAsync,
                     dailyAsync,
                     settings,
+                    pressureDelta3h,
                   ),
               ],
             ),
@@ -234,12 +239,17 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     AsyncValue<HourlyForecastBundle> hourlyAsync,
     AsyncValue<DailyForecastBundle> dailyAsync,
     AppSettings settings,
+    double pressureDelta3h,
   ) {
     final temperatureUnit = settings.temperatureUnit;
     final windUnit = settings.windUnit;
     final pressureUnit = settings.pressureUnit;
     final hours = hourlyAsync.valueOrNull?.hours ?? const <HourlyForecast>[];
     final days = dailyAsync.valueOrNull?.days ?? const <DailyForecast>[];
+    final stormAssessment = MicroStormFusionEngine.evaluate(
+      weather: weather,
+      pressureDelta3h: pressureDelta3h,
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -259,6 +269,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               temperatureUnit: temperatureUnit,
               windUnit: windUnit,
             ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        EntranceAnimation(
+          delay: const Duration(milliseconds: 150),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: MicroStormRadarCard(assessment: stormAssessment),
           ),
         ),
         const SizedBox(height: 22),

@@ -6,6 +6,7 @@ import 'package:geolocator/geolocator.dart';
 
 import '../../app/providers.dart';
 import '../../features/settings/presentation/settings_controller.dart';
+import '../ml/weather_ml_predictor.dart';
 import '../models/current_weather.dart';
 import '../models/enums.dart';
 import '../models/forecasts.dart';
@@ -180,3 +181,61 @@ final selectedHistoryRangeProvider = StateProvider<HistoryRange>(
 );
 
 final showPredictionOverlayProvider = StateProvider<bool>((ref) => false);
+
+final selectedXaiHorizonProvider = StateProvider<int>((ref) => 1);
+
+/// Menghitung perubahan tekanan udara BMP180 (hPa) dalam 3 jam terakhir.
+final pressureDelta3hProvider = FutureProvider.autoDispose.family<double, String>((
+  ref,
+  stationId,
+) async {
+  try {
+    final current = await ref.watch(currentWeatherProvider(stationId).future);
+    if (current.pressureHpa <= 800) return 0.0;
+    final points = await ref.watch(
+      historyProvider((
+        stationId: stationId,
+        param: SensorParameter.pressure,
+        range: HistoryRange.oneDay,
+      )).future,
+    );
+    final valid = points.where((p) => p.value > 800).toList();
+    if (valid.isEmpty) return 0.0;
+    final target = DateTime.now().subtract(const Duration(hours: 3));
+    var closest = valid.first;
+    var bestDiff = closest.time.difference(target).abs();
+    for (final p in valid) {
+      final diff = p.time.difference(target).abs();
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        closest = p;
+      }
+    }
+    return (current.pressureHpa - closest.value).clamp(-15.0, 15.0);
+  } catch (_) {
+    return 0.0;
+  }
+});
+
+typedef XaiRequest = ({String stationId, int horizonDay});
+
+/// Provider Explainable AI (XAI) untuk menjelaskan kontribusi sensor ESP32
+/// terhadap prediksi model GBDT pada horizon tertentu (H+1..H+7).
+final mlExplanationProvider = FutureProvider.autoDispose
+    .family<MlPredictionExplanation?, XaiRequest>((ref, request) async {
+      try {
+        final current = await ref.watch(
+          currentWeatherProvider(request.stationId).future,
+        );
+        final delta3h =
+            await ref.watch(pressureDelta3hProvider(request.stationId).future);
+        final predictor = ref.watch(weatherMlPredictorProvider);
+        return await predictor.explainDailyPrediction(
+          current: current,
+          pressureDelta24h: delta3h,
+          horizonDay: request.horizonDay,
+        );
+      } catch (_) {
+        return null;
+      }
+    });

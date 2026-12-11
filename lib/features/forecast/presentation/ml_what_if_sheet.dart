@@ -7,10 +7,12 @@ import '../../../app/theme/app_radius.dart';
 import '../../../app/theme/app_typography.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/weather_visuals.dart';
+import '../../../shared/ml/weather_ml_predictor.dart';
 import '../../../shared/models/current_weather.dart';
 import '../../../shared/models/enums.dart';
 import '../../../shared/models/forecasts.dart';
 import '../../../shared/widgets/daily_forecast_tile.dart';
+import '../../../shared/widgets/explainable_ai_card.dart';
 import '../../../shared/widgets/glass_card.dart';
 
 /// Bottom sheet interaktif "Lab Simulasi What-If ML":
@@ -64,6 +66,7 @@ class _MlWhatIfSheetBodyState extends ConsumerState<_MlWhatIfSheetBody> {
   late bool _rainNow;
 
   DailyForecastBundle? _prediction;
+  MlPredictionExplanation? _explanation;
   bool _loading = true;
   int _latencyMs = 0;
 
@@ -108,11 +111,17 @@ class _MlWhatIfSheetBodyState extends ConsumerState<_MlWhatIfSheetBody> {
       pressureDelta24h: _pressureDelta,
       days: 7,
     );
+    final explanation = await predictor.explainDailyPrediction(
+      current: synthetic,
+      pressureDelta24h: _pressureDelta,
+      horizonDay: 1,
+    );
     sw.stop();
 
     if (!mounted) return;
     setState(() {
       _prediction = bundle;
+      _explanation = explanation;
       _loading = false;
       _latencyMs = sw.elapsedMilliseconds;
     });
@@ -371,6 +380,10 @@ class _MlWhatIfSheetBodyState extends ConsumerState<_MlWhatIfSheetBody> {
               ],
             ),
           ),
+        if (_explanation != null) ...[
+          const SizedBox(height: 14),
+          ExplainableAiCard(explanation: _explanation!),
+        ],
         if (_prediction != null) ...[
           const SizedBox(height: 10),
           Text(

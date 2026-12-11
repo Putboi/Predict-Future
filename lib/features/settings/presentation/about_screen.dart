@@ -21,11 +21,12 @@ class AboutScreen extends ConsumerWidget {
 
   static const _features = [
     'Monitoring live ESP32 tiap 5 detik via Firebase Realtime Database',
+    'Micro-Storm Fusion Radar: deteksi dini badai lokal dari fusi 5 sensor ESP32',
     'Prediksi 7 hari & 48 jam on-device dengan Gradient Boosted Decision Trees',
-    'Lab Simulasi "What-If" interaktif untuk menguji respons model ML',
+    'Explainable AI (XAI): transparansi kontribusi tiap sensor terhadap prediksi ML',
+    'Lab Simulasi "What-If" interaktif untuk menguji respons model ML secara live',
     'Grafik riwayat multi-parameter + ekspor CSV langsung ke clipboard',
-    'Peringatan cuaca real-time berbasis sensor & prediksi hujan ML',
-    'Switch cepat Live Firebase ↔ Mode Mock untuk presentasi',
+    'In-App Auto-Updater via GitHub Releases + Firebase Realtime Database',
   ];
 
   @override

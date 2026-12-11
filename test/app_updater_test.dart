@@ -10,8 +10,8 @@ void main() {
     expect(AppUpdateInfo.compareSemver('1.0.9', '1.1.0'), lessThan(0));
 
     final newer = AppUpdateInfo(
-      latestVersion: '1.2.0',
-      buildNumber: 3,
+      latestVersion: '1.3.0',
+      buildNumber: 5,
       apkUrl: 'https://example.com/app.apk',
       changelog: 'Update',
       forceUpdate: false,

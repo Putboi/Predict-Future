@@ -42,6 +42,46 @@ class MlModelInfo {
   final double avgRainRocAuc;
 }
 
+/// Kontribusi satu faktor sensor terhadap prediksi model ML (Explainable AI).
+class FeatureAttribution {
+  const FeatureAttribution({
+    required this.factorName,
+    required this.sensorLabel,
+    required this.readingText,
+    required this.rainDeltaPct,
+    required this.tempDeltaC,
+  });
+
+  final String factorName;
+  final String sensorLabel;
+  final String readingText;
+  final double rainDeltaPct;
+  final double tempDeltaC;
+}
+
+/// Hasil penjelasan Explainable AI (XAI) berbasis atribusi perturbasi GBDT.
+class MlPredictionExplanation {
+  const MlPredictionExplanation({
+    required this.horizonDay,
+    required this.baseRainProbPct,
+    required this.predictedRainProbPct,
+    required this.baseTempC,
+    required this.predictedTempC,
+    required this.attributions,
+    required this.summary,
+    required this.modelVersion,
+  });
+
+  final int horizonDay;
+  final double baseRainProbPct;
+  final double predictedRainProbPct;
+  final double baseTempC;
+  final double predictedTempC;
+  final List<FeatureAttribution> attributions;
+  final String summary;
+  final String modelVersion;
+}
+
 /// Predictor Machine Learning on-device berbasis Gradient Boosted Decision Trees
 /// (GBDT) yang dilatih dari dataset historis Semarang 2021-2025 (43.824 baris).
 ///
@@ -295,6 +335,181 @@ class WeatherMlPredictor {
       modelVersion: modelVersion,
       source: 'local_model',
       days: result,
+    );
+  }
+
+  /// Explainable AI (XAI) on-device: menghitung kontribusi masing-masing sensor
+  /// ESP32 terhadap prediksi hujan (%) dan suhu (°C) pada horizon [horizonDay]
+  /// (1..7) dengan teknik baseline-occlusion attribution (ala SHAP) pada GBDT.
+  Future<MlPredictionExplanation> explainDailyPrediction({
+    required CurrentWeather current,
+    double pressureDelta24h = 0.0,
+    int horizonDay = 1,
+  }) async {
+    final model = await _loadModel();
+    final dailyMap = model['daily'] as Map<String, dynamic>;
+    final modelVersion =
+        model['model_version'] as String? ?? 'gbdt-semarang-v1';
+    final dayKey = '${horizonDay.clamp(1, 7)}';
+    final hModels = dailyMap[dayKey] as Map<String, dynamic>;
+    final rainModel = hModels['rain_prob'] as Map<String, dynamic>;
+    final tempModel = hModels['temp_avg_c'] as Map<String, dynamic>;
+
+    final now = current.updatedAt;
+    final doy = _dayOfYear(now).toDouble();
+    final daySin = math.sin(2.0 * math.pi * doy / 365.25);
+    final dayCos = math.cos(2.0 * math.pi * doy / 365.25);
+
+    // Baseline klimatologis rata-rata Semarang 2021-2025:
+    // [temp_avg, temp_min, temp_max, humidity_avg, pressure_avg, pressure_delta,
+    //  wind_avg, light_lux_avg, rain_flag, day_sin, day_cos]
+    const baseline = <double>[
+      27.8,
+      24.6,
+      31.8,
+      76.0,
+      1009.5,
+      0.0,
+      1.9,
+      32000.0,
+      0.0,
+      0.0,
+      0.0,
+    ];
+
+    final effectivePressure =
+        current.pressureHpa > 800 ? current.pressureHpa : 1009.5;
+    final live = <double>[
+      current.temperatureC,
+      current.todayMinC,
+      current.todayMaxC,
+      current.humidityPct,
+      effectivePressure,
+      pressureDelta24h,
+      current.windSpeedMs,
+      current.lightLux.clamp(0.0, 100000.0),
+      current.rainDetected ? 1.0 : 0.0,
+      daySin,
+      dayCos,
+    ];
+
+    final baseRainPct = _predictProbability(rainModel, baseline) * 100.0;
+    final liveRainPct = _predictProbability(rainModel, live) * 100.0;
+    final baseTemp = _predictRegressor(tempModel, baseline);
+    final liveTemp = _predictRegressor(tempModel, live);
+
+    // Kelompokkan indeks fitur per sensor fisik ESP32 + musim
+    final groups = <({
+      String name,
+      String sensor,
+      String reading,
+      List<int> indices,
+    })>[
+      (
+        name: 'Kelembapan Udara',
+        sensor: 'DHT22',
+        reading: '${current.humidityPct.toStringAsFixed(0)}%',
+        indices: const [3],
+      ),
+      (
+        name: 'Tekanan & Tren ΔP',
+        sensor: 'BMP180',
+        reading:
+            '${effectivePressure.toStringAsFixed(0)} hPa (${pressureDelta24h >= 0 ? '+' : ''}${pressureDelta24h.toStringAsFixed(1)})',
+        indices: const [4, 5],
+      ),
+      (
+        name: 'Suhu Lingkungan',
+        sensor: 'DHT22',
+        reading: '${current.temperatureC.toStringAsFixed(1)} °C',
+        indices: const [0, 1, 2],
+      ),
+      (
+        name: 'Kecepatan Angin',
+        sensor: 'Anemometer',
+        reading: '${current.windSpeedMs.toStringAsFixed(1)} m/s',
+        indices: const [6],
+      ),
+      (
+        name: 'Intensitas Cahaya',
+        sensor: 'LDR',
+        reading: current.lightLux >= 1000
+            ? '${(current.lightLux / 1000).toStringAsFixed(1)}k lux'
+            : '${current.lightLux.toStringAsFixed(0)} lux',
+        indices: const [7],
+      ),
+      (
+        name: 'Status Hujan Saat Ini',
+        sensor: 'Rain FC-37',
+        reading: current.rainDetected ? 'Basah' : 'Kering',
+        indices: const [8],
+      ),
+      (
+        name: 'Pola Musim Semarang',
+        sensor: 'Kalender',
+        reading: 'Bulan ${now.month}',
+        indices: const [9, 10],
+      ),
+    ];
+
+    // Hitung raw marginal occlusion effect untuk setiap kelompok sensor
+    final rawRainDeltas = <double>[];
+    final rawTempDeltas = <double>[];
+    for (final g in groups) {
+      final ablated = List<double>.from(live);
+      for (final idx in g.indices) {
+        ablated[idx] = baseline[idx];
+      }
+      final ablatedRain = _predictProbability(rainModel, ablated) * 100.0;
+      final ablatedTemp = _predictRegressor(tempModel, ablated);
+      rawRainDeltas.add(liveRainPct - ablatedRain);
+      rawTempDeltas.add(liveTemp - ablatedTemp);
+    }
+
+    // Normalisasi aditif ringan agar total kontribusi konsisten dengan selisih (live - base)
+    final rainTotalDiff = liveRainPct - baseRainPct;
+    final rawRainSum = rawRainDeltas.fold<double>(0.0, (a, b) => a + b);
+    final rainScale =
+        rawRainSum.abs() > 0.5 ? (rainTotalDiff / rawRainSum).clamp(0.4, 2.2) : 1.0;
+
+    final attributions = <FeatureAttribution>[];
+    for (var i = 0; i < groups.length; i++) {
+      final g = groups[i];
+      attributions.add(
+        FeatureAttribution(
+          factorName: g.name,
+          sensorLabel: g.sensor,
+          readingText: g.reading,
+          rainDeltaPct: double.parse(
+            (rawRainDeltas[i] * rainScale).toStringAsFixed(1),
+          ),
+          tempDeltaC: double.parse(rawTempDeltas[i].toStringAsFixed(2)),
+        ),
+      );
+    }
+
+    attributions.sort(
+      (a, b) => b.rainDeltaPct.abs().compareTo(a.rainDeltaPct.abs()),
+    );
+
+    final top = attributions.first;
+    final second = attributions.length > 1 ? attributions[1] : null;
+    final direction = rainTotalDiff >= 0 ? 'meningkat' : 'menurun';
+    final summary =
+        'Pada H+$horizonDay, peluang hujan diprediksi ${liveRainPct.toStringAsFixed(0)}% '
+        '($direction ${rainTotalDiff.abs().toStringAsFixed(0)}% dari baseline Semarang ${baseRainPct.toStringAsFixed(0)}%). '
+        'Faktor paling dominan adalah ${top.factorName} (${top.sensorLabel}: ${top.readingText})'
+        '${second != null && second.rainDeltaPct.abs() >= 1.5 ? ' dan ${second.factorName} (${second.sensorLabel})' : ''}.';
+
+    return MlPredictionExplanation(
+      horizonDay: horizonDay.clamp(1, 7),
+      baseRainProbPct: double.parse(baseRainPct.toStringAsFixed(1)),
+      predictedRainProbPct: double.parse(liveRainPct.toStringAsFixed(1)),
+      baseTempC: double.parse(baseTemp.toStringAsFixed(1)),
+      predictedTempC: double.parse(liveTemp.toStringAsFixed(1)),
+      attributions: attributions,
+      summary: summary,
+      modelVersion: modelVersion,
     );
   }
 
