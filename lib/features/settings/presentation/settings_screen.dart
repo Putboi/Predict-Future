@@ -104,6 +104,7 @@ class SettingsScreen extends ConsumerWidget {
                   value: settings.temperatureUnit,
                   items: TemperatureUnit.values,
                   itemLabel: (e) => e.label,
+                  shortLabel: (e) => e.symbol,
                   onChanged: (value) => controller.setTemperatureUnit(value!),
                 ),
                 const Divider(height: 1),
@@ -113,6 +114,7 @@ class SettingsScreen extends ConsumerWidget {
                   value: settings.windUnit,
                   items: WindUnit.values,
                   itemLabel: (e) => e.label,
+                  shortLabel: (e) => e.symbol,
                   onChanged: (value) => controller.setWindUnit(value!),
                 ),
                 const Divider(height: 1),
@@ -122,6 +124,7 @@ class SettingsScreen extends ConsumerWidget {
                   value: settings.pressureUnit,
                   items: PressureUnit.values,
                   itemLabel: (e) => e.label,
+                  shortLabel: (e) => e.symbol,
                   onChanged: (value) => controller.setPressureUnit(value!),
                 ),
               ],
@@ -179,6 +182,7 @@ class SettingsScreen extends ConsumerWidget {
                       : 5,
                   items: const [5, 15, 30, 60],
                   itemLabel: (e) => e == 5 ? '5 detik (Live)' : '$e detik',
+                  shortLabel: (e) => e == 5 ? '5d Live' : '${e}d',
                   onChanged: (value) => controller.setRefreshInterval(value!),
                 ),
               ],
@@ -497,6 +501,7 @@ class _DropdownTile<T> extends StatelessWidget {
     required this.items,
     required this.itemLabel,
     required this.onChanged,
+    this.shortLabel,
   });
 
   final IconData icon;
@@ -504,21 +509,88 @@ class _DropdownTile<T> extends StatelessWidget {
   final T value;
   final List<T> items;
   final String Function(T value) itemLabel;
+  final String Function(T value)? shortLabel;
   final ValueChanged<T?> onChanged;
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      leading: Icon(icon),
-      title: Text(label),
-      trailing: DropdownButton<T>(
-        value: value,
-        underline: const SizedBox.shrink(),
-        items: [
-          for (final item in items)
-            DropdownMenuItem(value: item, child: Text(itemLabel(item))),
-        ],
-        onChanged: onChanged,
+    final theme = Theme.of(context);
+    final pillText = shortLabel != null ? shortLabel!(value) : itemLabel(value);
+
+    return PopupMenuButton<T>(
+      initialValue: value,
+      onSelected: onChanged,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      itemBuilder: (context) => [
+        for (final item in items)
+          PopupMenuItem<T>(
+            value: item,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    itemLabel(item),
+                    style: TextStyle(
+                      fontWeight: item == value
+                          ? FontWeight.w700
+                          : FontWeight.w500,
+                      color: item == value ? theme.colorScheme.primary : null,
+                    ),
+                  ),
+                ),
+                if (item == value) ...[
+                  const SizedBox(width: 8),
+                  Icon(
+                    Icons.check_rounded,
+                    size: 18,
+                    color: theme.colorScheme.primary,
+                  ),
+                ],
+              ],
+            ),
+          ),
+      ],
+      child: ListTile(
+        leading: Icon(icon),
+        title: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontWeight: FontWeight.w600),
+        ),
+        subtitle: Text(
+          itemLabel(value),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        trailing: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.primaryContainer.withValues(alpha: 0.65),
+            borderRadius: BorderRadius.circular(99),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                pillText,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: theme.colorScheme.onPrimaryContainer,
+                ),
+              ),
+              const SizedBox(width: 2),
+              Icon(
+                Icons.keyboard_arrow_down_rounded,
+                size: 18,
+                color: theme.colorScheme.onPrimaryContainer,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
