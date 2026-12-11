@@ -21,12 +21,10 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsControllerProvider);
     final controller = ref.read(settingsControllerProvider.notifier);
-    final auth = ref.watch(authControllerProvider);
     final unread = ref.watch(
       alertControllerProvider.select((state) => state.unreadCount),
     );
     final theme = Theme.of(context);
-    final user = auth.user;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Pengaturan')),
@@ -39,54 +37,62 @@ class SettingsScreen extends ConsumerWidget {
         ),
         children: [
           GlassCard(
-            padding: EdgeInsets.zero,
+            padding: const EdgeInsets.all(14),
             blur: false,
-            child: ListTile(
-              leading: CircleAvatar(
-                backgroundColor: theme.colorScheme.primaryContainer,
-                child: Text(
-                  (user?.name.isNotEmpty ?? false)
-                      ? user!.name.substring(0, 1).toUpperCase()
-                      : '?',
-                  style: TextStyle(
-                    color: theme.colorScheme.onPrimaryContainer,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              title: Text(
-                auth.isGuest ? 'Mode Tamu' : (user?.name ?? 'Pengguna'),
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-              subtitle: Text(
-                auth.isGuest
-                    ? 'Masuk untuk mengaktifkan fitur akun'
-                    : (user?.email ?? '-'),
-              ),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => context.push('/profile'),
-            ),
-          ),
-          if (auth.isGuest) ...[
-            const SizedBox(height: 8),
-            Row(
+            child: Row(
               children: [
-                Expanded(
-                  child: FilledButton(
-                    onPressed: () => context.push('/login'),
-                    child: const Text('Masuk'),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: Image.asset(
+                    'assets/images/app_logo.png',
+                    width: 48,
+                    height: 48,
+                    fit: BoxFit.cover,
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 14),
                 Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => context.push('/register'),
-                    child: const Text('Daftar'),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        AppConstants.appName,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        settings.useMockData
+                            ? 'Mode Simulasi Lokal • ${settings.selectedStationId}'
+                            : 'Terhubung Live ESP32 • ${settings.selectedStationId}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                  child: Text(
+                    'v${AppConstants.appVersion}',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.onPrimaryContainer,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ],
             ),
-          ],
+          ),
           _Section(
             title: 'Satuan',
             icon: Icons.straighten_rounded,
@@ -399,38 +405,40 @@ class SettingsScreen extends ConsumerWidget {
               ],
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 18),
           OutlinedButton.icon(
-            onPressed: auth.isGuest
-                ? null
-                : () async {
-                    final confirmed = await showDialog<bool>(
-                      context: context,
-                      builder: (context) => AlertDialog(
-                        title: const Text('Keluar'),
-                        content: const Text(
-                          'Yakin ingin keluar dari akun ini?',
-                        ),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.of(context).pop(false),
-                            child: const Text('Batal'),
-                          ),
-                          FilledButton(
-                            onPressed: () => Navigator.of(context).pop(true),
-                            child: const Text('Keluar'),
-                          ),
-                        ],
-                      ),
-                    );
-                    if (confirmed != true) return;
-                    await ref.read(authControllerProvider.notifier).logout();
-                    if (context.mounted) context.go('/onboarding');
-                  },
+            onPressed: () async {
+              final confirmed = await showDialog<bool>(
+                context: context,
+                builder: (dialogContext) => AlertDialog(
+                  title: const Text('Keluar dari Aplikasi'),
+                  content: const Text(
+                    'Yakin ingin keluar dan kembali ke halaman awal?',
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.of(dialogContext).pop(false),
+                      child: const Text('Batal'),
+                    ),
+                    FilledButton(
+                      onPressed: () => Navigator.of(dialogContext).pop(true),
+                      child: const Text('Keluar'),
+                    ),
+                  ],
+                ),
+              );
+              if (confirmed != true) return;
+              await ref.read(authControllerProvider.notifier).logout();
+              if (context.mounted) context.go('/onboarding');
+            },
             icon: const Icon(Icons.logout_rounded),
             label: const Text('Keluar'),
             style: OutlinedButton.styleFrom(
               foregroundColor: theme.colorScheme.error,
+              minimumSize: const Size.fromHeight(48),
+              side: BorderSide(
+                color: theme.colorScheme.error.withValues(alpha: 0.45),
+              ),
             ),
           ),
         ],

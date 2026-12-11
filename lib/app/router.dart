@@ -53,10 +53,9 @@ final routerProvider = Provider<GoRouter>((ref) {
           auth.status == AuthStatus.guest;
 
       if (!isAuthenticated) {
-        return authRoutes.contains(location) ? null : '/onboarding';
+        return location == '/onboarding' ? null : '/onboarding';
       }
       if (authRoutes.contains(location)) {
-        if (auth.status == AuthStatus.guest) return null;
         return '/home';
       }
       return null;

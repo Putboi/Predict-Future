@@ -3,8 +3,8 @@ class AppConstants {
 
   static const String appName = 'Predict Future';
   static const String appTagline = 'IoT & AI Weather Intelligence';
-  static const String appVersion = '1.1.0';
-  static const int buildNumber = 2;
+  static const String appVersion = '1.1.1';
+  static const int buildNumber = 3;
   static const String githubRepo = 'Putboi/Predict-Future';
   static const String defaultStationId = 'STN-001';
   static const double defaultLat = -6.9932;
