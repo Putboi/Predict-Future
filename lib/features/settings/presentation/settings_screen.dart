@@ -24,6 +24,7 @@ class SettingsScreen extends ConsumerWidget {
     final unread = ref.watch(
       alertControllerProvider.select((state) => state.unreadCount),
     );
+    final modelInfoAsync = ref.watch(mlModelInfoProvider);
     final theme = Theme.of(context);
 
     return Scaffold(
@@ -347,6 +348,91 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                 ],
               ],
+            ),
+          ),
+          _Section(
+            title: 'Dataset & Model AI',
+            icon: Icons.storage_rounded,
+            child: modelInfoAsync.when(
+              data: (info) => Column(
+                children: [
+                  ListTile(
+                    leading: const Icon(Icons.psychology_rounded),
+                    title: Text(
+                      info.algorithm,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    subtitle: Text(
+                      '${info.datasetLocation}\n'
+                      '${info.datasetRange} • ${info.hourlyRows} baris/jam • '
+                      'Hujan ${(info.avgRainAccuracy * 100).toStringAsFixed(1)}% (AUC ${info.avgRainRocAuc.toStringAsFixed(3)})',
+                      style: theme.textTheme.bodySmall?.copyWith(height: 1.4),
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => context.push('/about'),
+                  ),
+                  if (info.sources.isNotEmpty) ...[
+                    const Divider(height: 1),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Sumber Dataset Pendukung:',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          for (final src in info.sources)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 4),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Icon(
+                                    Icons.check_circle_outline_rounded,
+                                    size: 14,
+                                    color: theme.colorScheme.primary,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      '${src.name} (${src.range})',
+                                      style: theme.textTheme.labelSmall
+                                          ?.copyWith(
+                                            color: theme
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                          ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              loading: () => const Padding(
+                padding: EdgeInsets.all(16),
+                child: LinearProgressIndicator(),
+              ),
+              error: (_, _) => ListTile(
+                leading: const Icon(Icons.psychology_rounded),
+                title: const Text('Hybrid Linear-Boosted GBDT'),
+                subtitle: const Text(
+                  'Tembalang, Semarang (Open-Meteo 214m + NASA POWER + NOAA ONI)',
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => context.push('/about'),
+              ),
             ),
           ),
           _Section(

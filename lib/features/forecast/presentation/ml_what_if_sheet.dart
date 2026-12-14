@@ -76,8 +76,8 @@ class _MlWhatIfSheetBodyState extends ConsumerState<_MlWhatIfSheetBody> {
     final w = widget.initialWeather;
     _tempC = (w?.temperatureC ?? 30.5).clamp(18.0, 40.0);
     _humidityPct = (w?.humidityPct ?? 72.0).clamp(30.0, 100.0);
-    _pressureHpa = (w != null && w.pressureHpa > 800 ? w.pressureHpa : 1009.0)
-        .clamp(995.0, 1022.0);
+    _pressureHpa = (w != null && w.pressureHpa > 800 ? w.pressureHpa : 986.0)
+        .clamp(975.0, 1020.0);
     _pressureDelta = 0.0;
     _windMs = (w?.windSpeedMs ?? 2.2).clamp(0.0, 15.0);
     _rainNow = w?.rainDetected ?? false;
@@ -217,9 +217,9 @@ class _MlWhatIfSheetBodyState extends ConsumerState<_MlWhatIfSheetBody> {
               avatar: const Icon(Icons.wb_sunny_rounded, size: 16),
               label: const Text('Cerah Terik'),
               onPressed: () => _applyPreset(
-                temp: 33.5,
+                temp: 32.5,
                 hum: 56,
-                pres: 1013.5,
+                pres: 989.5,
                 delta: 1.5,
                 wind: 1.8,
                 rain: false,
@@ -229,9 +229,9 @@ class _MlWhatIfSheetBodyState extends ConsumerState<_MlWhatIfSheetBody> {
               avatar: const Icon(Icons.cloud_rounded, size: 16),
               label: const Text('Mendung Lembap'),
               onPressed: () => _applyPreset(
-                temp: 28.0,
+                temp: 27.2,
                 hum: 84,
-                pres: 1007.5,
+                pres: 985.0,
                 delta: -1.8,
                 wind: 2.8,
                 rain: false,
@@ -241,9 +241,9 @@ class _MlWhatIfSheetBodyState extends ConsumerState<_MlWhatIfSheetBody> {
               avatar: const Icon(Icons.thunderstorm_rounded, size: 16),
               label: const Text('Tekanan Turun / Hujan'),
               onPressed: () => _applyPreset(
-                temp: 25.2,
+                temp: 24.4,
                 hum: 93,
-                pres: 1002.0,
+                pres: 981.0,
                 delta: -4.2,
                 wind: 6.5,
                 rain: true,
@@ -289,8 +289,8 @@ class _MlWhatIfSheetBodyState extends ConsumerState<_MlWhatIfSheetBody> {
                 label: 'Tekanan (BMP180)',
                 valueText: '${_pressureHpa.toStringAsFixed(1)} hPa',
                 value: _pressureHpa,
-                min: 995,
-                max: 1022,
+                min: 975,
+                max: 1020,
                 onChanged: (v) {
                   setState(() => _pressureHpa = v);
                   _runPrediction();

@@ -15,28 +15,30 @@ void main() {
     predictor.loadFromJsonString(modelFile.readAsStringSync());
 
     final info = await predictor.getModelInfo();
-    expect(info.modelVersion, 'gbdt-semarang-2021-2025-v1');
-    expect(info.hourlyRows, greaterThan(40000));
-    expect(info.avgTempMae, lessThan(1.5));
-    expect(info.avgRainAccuracy, greaterThan(0.6));
+    expect(info.modelVersion, 'hybrid-gbdt-tembalang-v2');
+    expect(info.hourlyRows, greaterThan(100000));
+    expect(info.sources.length, greaterThanOrEqualTo(3));
+    expect(info.avgTempMae, lessThan(1.0));
+    expect(info.avgRainAccuracy, greaterThan(0.80));
+    expect(info.avgRainRocAuc, greaterThan(0.88));
 
     final sampleCurrent = CurrentWeather(
       stationId: 'STN-001',
       stationName: 'Stasiun Cuaca ESP32',
       isOnline: true,
       updatedAt: DateTime(2026, 12, 10, 15, 0),
-      temperatureC: 30.8,
-      feelsLikeC: 34.5,
+      temperatureC: 28.4,
+      feelsLikeC: 32.0,
       humidityPct: 86.0,
-      pressureHpa: 1004.2,
+      pressureHpa: 985.6,
       windSpeedMs: 3.4,
       lightLux: 12000,
       rainDetected: false,
       rainIntensityPct: 0,
       condition: WeatherCondition.cloudy,
       conditionLabel: 'Berawan',
-      todayMinC: 25.1,
-      todayMaxC: 32.4,
+      todayMinC: 23.8,
+      todayMaxC: 31.4,
       source: 'esp32_firebase',
     );
 
@@ -46,13 +48,13 @@ void main() {
       days: 7,
     );
     expect(daily.days.length, 7);
-    expect(daily.modelVersion, 'gbdt-semarang-2021-2025-v1');
+    expect(daily.modelVersion, 'hybrid-gbdt-tembalang-v2');
     for (final d in daily.days) {
       expect(d.tempMinC, lessThanOrEqualTo(d.tempAvgC));
       expect(d.tempAvgC, lessThanOrEqualTo(d.tempMaxC));
       expect(d.tempMinC, inInclusiveRange(15.0, 40.0));
       expect(d.humidityPct, inInclusiveRange(20.0, 100.0));
-      expect(d.pressureHpa, inInclusiveRange(970.0, 1040.0));
+      expect(d.pressureHpa, inInclusiveRange(960.0, 1040.0));
       expect(d.rainProbabilityPct, inInclusiveRange(0.0, 100.0));
     }
 

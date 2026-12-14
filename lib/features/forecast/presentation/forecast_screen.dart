@@ -873,7 +873,7 @@ class _MlModelMetricsCard extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      '${info.datasetSource} • ${info.hourlyRows} baris (${info.datasetRange})',
+                      '${info.datasetLocation} • ${info.hourlyRows} baris (${info.datasetRange})',
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: AppColors.textSecondary(brightness),
                       ),

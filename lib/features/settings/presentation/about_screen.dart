@@ -10,19 +10,19 @@ class AboutScreen extends ConsumerWidget {
   const AboutScreen({super.key});
 
   static const _hardware = [
-    ('ESP32 Sensor Sender', 'Node pembaca 5 sensor cuaca via ESP-NOW'),
-    ('ESP32 Gateway Receiver', 'Penerima ESP-NOW & pengirim ke Firebase RTDB'),
+    ('ESP32-WROOM-32E Sender', 'Node pembaca 5 sensor cuaca via ESP-NOW (Power Bank 22,5W)'),
+    ('ESP32-WROOM-32E Receiver', 'Penerima ESP-NOW & pengirim ke Firebase RTDB (USB 5V)'),
     ('DHT22', 'Sensor suhu (°C) dan kelembapan udara (%)'),
     ('BMP180 (I2C)', 'Sensor tekanan barometrik (hPa)'),
-    ('Anemometer (Interrupt)', 'Sensor kecepatan angin (m/s)'),
-    ('LDR + 10 kΩ', 'Sensor intensitas cahaya (lux)'),
+    ('Anemometer 3-Cup (Interrupt)', 'Sensor kecepatan angin (m/s)'),
+    ('LDR Sensor Module', 'Sensor intensitas cahaya (lux, ADC1)'),
     ('Rain Sensor FC-37 / YL-83', 'Sensor deteksi & intensitas hujan (%)'),
   ];
 
   static const _features = [
     'Monitoring live ESP32 tiap 5 detik via Firebase Realtime Database',
     'Micro-Storm Fusion Radar: deteksi dini badai lokal dari fusi 5 sensor ESP32',
-    'Prediksi 7 hari & 48 jam on-device dengan Gradient Boosted Decision Trees',
+    'Prediksi 7 hari & 48 jam on-device dengan Hybrid Linear-Boosted GBDT',
     'Explainable AI (XAI): transparansi kontribusi tiap sensor terhadap prediksi ML',
     'Lab Simulasi "What-If" interaktif untuk menguji respons model ML secara live',
     'Grafik riwayat multi-parameter + ekspor CSV langsung ke clipboard',
@@ -165,14 +165,17 @@ class AboutScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Versi: ${info.modelVersion}\n'
-                      'Dataset: ${info.datasetSource} (${info.hourlyRows} baris per jam, ${info.datasetRange})\n'
-                      'Evaluasi Holdout 2025 (rata-rata 7 hari):\n'
+                      'Versi Model: ${info.modelVersion}\n'
+                      'Cakupan Lokasi: ${info.datasetLocation}\n'
+                      'Periode Data Latih: ${info.datasetRange} (${info.hourlyRows} baris/jam • ${info.dailyRows} hari)\n'
+                      'Tekanan Referensi Elevasi: ${info.referencePressureHpa.toStringAsFixed(1)} hPa\n\n'
+                      'Evaluasi ${info.evaluationLabel} (rata-rata 7 hari):\n'
                       '• MAE Suhu: ${info.avgTempMae.toStringAsFixed(2)} °C\n'
                       '• MAE Kelembapan: ${info.avgHumidityMae.toStringAsFixed(1)}%\n'
                       '• MAE Tekanan: ${info.avgPressureMae.toStringAsFixed(2)} hPa\n'
                       '• MAE Angin: ${info.avgWindMae.toStringAsFixed(2)} m/s\n'
-                      '• Akurasi Hujan: ${(info.avgRainAccuracy * 100).toStringAsFixed(1)}% (ROC-AUC ${info.avgRainRocAuc.toStringAsFixed(3)})',
+                      '• R² Prediksi H+1: ${info.h1AvgR2Pct.toStringAsFixed(1)}%\n'
+                      '• Akurasi Hujan: ${(info.avgRainAccuracy * 100).toStringAsFixed(1)}% (F1 ${info.avgRainF1.toStringAsFixed(3)} • ROC-AUC ${info.avgRainRocAuc.toStringAsFixed(3)})',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                         height: 1.55,
@@ -182,8 +185,101 @@ class AboutScreen extends ConsumerWidget {
                 ),
                 loading: () => const LinearProgressIndicator(),
                 error: (_, _) => const Text(
-                  'Gradient Boosted Decision Trees (GBDT) On-Device',
+                  'Hybrid Linear-Boosted GBDT On-Device',
                 ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          _SectionTitle(
+            title: 'Dataset Pendukung yang Digunakan',
+            icon: Icons.storage_rounded,
+          ),
+          Card(
+            child: modelInfoAsync.when(
+              data: (info) {
+                if (info.sources.isEmpty) {
+                  return ListTile(
+                    leading: const Icon(Icons.dataset_outlined),
+                    title: Text(info.datasetSource),
+                    subtitle: Text('${info.datasetLocation} • ${info.datasetRange}'),
+                  );
+                }
+                return Column(
+                  children: [
+                    for (var i = 0; i < info.sources.length; i++) ...[
+                      if (i > 0) const Divider(height: 1),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              width: 34,
+                              height: 34,
+                              decoration: BoxDecoration(
+                                color: theme.colorScheme.primary.withValues(
+                                  alpha: 0.12,
+                                ),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Icon(
+                                i == 0
+                                    ? Icons.cloud_queue_rounded
+                                    : i == 1
+                                    ? Icons.satellite_alt_rounded
+                                    : i == 2
+                                    ? Icons.public_rounded
+                                    : Icons.sensors_rounded,
+                                size: 18,
+                                color: theme.colorScheme.primary,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    info.sources[i].name,
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    '${info.sources[i].location} • ${info.sources[i].range} (${info.sources[i].records})',
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: theme.colorScheme.primary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    info.sources[i].role,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                      height: 1.4,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                );
+              },
+              loading: () => const Padding(
+                padding: EdgeInsets.all(16),
+                child: LinearProgressIndicator(),
+              ),
+              error: (_, _) => const ListTile(
+                leading: Icon(Icons.dataset_outlined),
+                title: Text('Multi-Source Tembalang (Open-Meteo + NASA POWER + NOAA ONI)'),
+                subtitle: Text('Tembalang, Semarang (2015–2026)'),
               ),
             ),
           ),
