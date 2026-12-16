@@ -206,7 +206,7 @@ class _MicroStormRadarCardState extends State<MicroStormRadarCard>
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        '${a.activeTriggerCount}/5 sinyal terpicu • ΔP 3j: ${a.pressureDelta3h >= 0 ? '+' : ''}${a.pressureDelta3h.toStringAsFixed(1)} hPa',
+                        '${a.signals.where((s) => s.reading != 'N/A').length}/5 sensor aktif • ${a.activeTriggerCount} sinyal badai • ΔP 3j: ${a.pressureDelta3h >= 0 ? '+' : ''}${a.pressureDelta3h.toStringAsFixed(1)} hPa',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.labelSmall?.copyWith(
@@ -222,51 +222,87 @@ class _MicroStormRadarCardState extends State<MicroStormRadarCard>
             const SizedBox(height: 10),
             const Divider(height: 1),
             const SizedBox(height: 8),
-            // Mini indicator strip untuk 5 sensor fusi
+            // Mini indicator strip untuk 5 sensor fusi (tampilkan status aktif + level anomali)
             Row(
               children: [
                 for (final s in a.signals)
                   Expanded(
-                    child: Column(
-                      children: [
-                        Text(
-                          s.sensorName == 'Anemometer'
-                              ? 'Angin'
-                              : (s.sensorName == 'Rain FC-37'
-                                  ? 'Hujan'
-                                  : s.sensorName),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            fontSize: 10,
-                            fontWeight: s.triggered
-                                ? FontWeight.w700
-                                : FontWeight.w500,
-                            color: s.triggered
-                                ? accent
-                                : AppColors.textSecondary(brightness),
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 3),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(99),
-                            child: LinearProgressIndicator(
-                              value: s.ratio.clamp(0.06, 1.0),
-                              minHeight: 4,
-                              backgroundColor: accent.withValues(alpha: 0.12),
-                              valueColor: AlwaysStoppedAnimation<Color>(
-                                s.triggered
-                                    ? accent
-                                    : AppColors.textSecondary(
-                                        brightness,
-                                      ).withValues(alpha: 0.35),
+                    child: Builder(
+                      builder: (context) {
+                        final isOnline = s.reading != 'N/A';
+                        final okColor = AppColors.successOf(brightness);
+                        final dotColor = !isOnline
+                            ? AppColors.textSecondary(
+                                brightness,
+                              ).withValues(alpha: 0.45)
+                            : (s.triggered ? accent : okColor);
+                        return Column(
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 6,
+                                  height: 6,
+                                  decoration: BoxDecoration(
+                                    color: dotColor,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                Flexible(
+                                  child: Text(
+                                    s.sensorName == 'Anemometer'
+                                        ? 'Angin'
+                                        : (s.sensorName == 'Rain FC-37'
+                                              ? 'Hujan'
+                                              : s.sensorName),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      fontSize: 10,
+                                      fontWeight: s.triggered
+                                          ? FontWeight.w700
+                                          : FontWeight.w600,
+                                      color: s.triggered
+                                          ? accent
+                                          : AppColors.textPrimary(
+                                              brightness,
+                                            ).withValues(alpha: 0.85),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 3,
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(99),
+                                child: LinearProgressIndicator(
+                                  value: !isOnline
+                                      ? 0.0
+                                      : (s.triggered
+                                            ? s.ratio.clamp(0.25, 1.0)
+                                            : 0.18),
+                                  minHeight: 4,
+                                  backgroundColor: dotColor.withValues(
+                                    alpha: 0.16,
+                                  ),
+                                  valueColor: AlwaysStoppedAnimation<Color>(
+                                    dotColor.withValues(
+                                      alpha: s.triggered ? 1.0 : 0.65,
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
-                        ),
-                      ],
+                          ],
+                        );
+                      },
                     ),
                   ),
               ],

@@ -415,11 +415,6 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
                           maxY: maxY,
                           height: 280,
                           unit: unit,
-                          bottomInterval: range == HistoryRange.oneHour
-                              ? 20
-                              : range == HistoryRange.oneDay
-                              ? 6
-                              : 10,
                           bottomLabelBuilder: (value) =>
                               range == HistoryRange.sevenDays ||
                                   range == HistoryRange.thirtyDays

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
@@ -49,13 +51,14 @@ class LineSeriesChart extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final brightness = theme.brightness;
-    final interval =
-        bottomInterval ??
-        (xLabels.length > 40
-            ? 10
-            : xLabels.length > 20
-            ? 5
-            : 3);
+    final maxIdx = math.max(1, xLabels.length - 1);
+    // Pastikan maksimal ~4-5 label di sumbu X agar tidak pernah saling menumpuk
+    final autoInterval = math.max(1, (maxIdx / 4).ceil());
+    final interval = bottomInterval != null
+        ? math.max(bottomInterval!, autoInterval)
+        : autoInterval;
+    final ySpan = (maxY - minY).abs() < 0.001 ? 1.0 : (maxY - minY);
+    final yInterval = ySpan / 4;
     final labelStyle = theme.textTheme.labelSmall?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
       fontSize: 10,
@@ -72,11 +75,11 @@ class LineSeriesChart extends StatelessWidget {
           minY: minY,
           maxY: maxY,
           minX: 0,
-          maxX: (xLabels.length - 1).toDouble().clamp(1, double.infinity),
+          maxX: maxIdx.toDouble(),
           gridData: FlGridData(
             show: true,
             drawVerticalLine: false,
-            horizontalInterval: (maxY - minY) / 4,
+            horizontalInterval: yInterval,
             getDrawingHorizontalLine: (value) => FlLine(
               color: gridColor,
               strokeWidth: 1,
@@ -94,13 +97,24 @@ class LineSeriesChart extends StatelessWidget {
             leftTitles: AxisTitles(
               sideTitles: SideTitles(
                 showTitles: true,
-                reservedSize: 42,
-                interval: (maxY - minY) / 4,
+                reservedSize: 44,
+                interval: yInterval,
                 getTitlesWidget: (value, meta) {
-                  return Text(
-                    leftLabelBuilder?.call(value) ?? value.toStringAsFixed(0),
-                    style: labelStyle,
-                    textAlign: TextAlign.right,
+                  // Hindari label ganda yang terlalu dekat tepi atas/bawah
+                  if ((value - minY).abs() > 0.01 &&
+                      (maxY - value).abs() < yInterval * 0.25 &&
+                      (maxY - value).abs() > 0.01) {
+                    return const SizedBox.shrink();
+                  }
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: Text(
+                      leftLabelBuilder?.call(value) ?? value.toStringAsFixed(0),
+                      style: labelStyle,
+                      textAlign: TextAlign.right,
+                      maxLines: 1,
+                      softWrap: false,
+                    ),
                   );
                 },
               ),
@@ -108,19 +122,32 @@ class LineSeriesChart extends StatelessWidget {
             bottomTitles: AxisTitles(
               sideTitles: SideTitles(
                 showTitles: true,
-                reservedSize: 26,
+                reservedSize: 28,
                 interval: interval.toDouble(),
                 getTitlesWidget: (value, meta) {
+                  if ((value - value.round()).abs() > 0.01) {
+                    return const SizedBox.shrink();
+                  }
                   final index = value.round();
                   if (index < 0 || index >= xLabels.length) {
                     return const SizedBox.shrink();
                   }
-                  return Padding(
-                    padding: const EdgeInsets.only(top: 6),
+                  // Skip tick yang terlalu mepet dengan batas kanan agar tidak tabrakan
+                  if (index != 0 &&
+                      index != maxIdx &&
+                      (maxIdx - index) < interval * 0.45) {
+                    return const SizedBox.shrink();
+                  }
+                  return SideTitleWidget(
+                    axisSide: meta.axisSide,
+                    space: 6,
+                    fitInside: SideTitleFitInsideData.fromTitleMeta(meta),
                     child: Text(
                       bottomLabelBuilder?.call(xLabels[index]) ??
                           formatHourLabel(xLabels[index]),
                       style: labelStyle,
+                      maxLines: 1,
+                      softWrap: false,
                     ),
                   );
                 },
