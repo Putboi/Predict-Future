@@ -29,12 +29,17 @@ enum WeatherCondition {
     required bool isNight,
   }) {
     if (rainDetected) return WeatherCondition.rain;
-    if (isNight) {
+    // Jika sensor LDR membaca cahaya matahari terang (>= 15.000 lux),
+    // hindari klasifikasi malam meskipun jam perangkat/timestamp meleset.
+    if (isNight && lightLux < 15000) {
       return lightLux < 50
           ? WeatherCondition.nightClear
           : WeatherCondition.nightCloudy;
     }
-    if (temperatureC > 30 && lightLux > 10000) return WeatherCondition.sunny;
+    if (lightLux >= 35000 || (temperatureC >= 28 && lightLux >= 12000)) {
+      return WeatherCondition.sunny;
+    }
+    if (lightLux >= 12000) return WeatherCondition.partlyCloudy;
     return WeatherCondition.cloudy;
   }
 

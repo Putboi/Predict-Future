@@ -42,9 +42,10 @@ class CurrentWeather {
   final String source;
 
   factory CurrentWeather.fromJson(Map<String, dynamic> json) {
-    final updatedAt =
-        DateTime.tryParse(json['updated_at'] as String? ?? '') ??
-        DateTime.now();
+    final parsedUpdatedAt = DateTime.tryParse(
+      json['updated_at'] as String? ?? '',
+    );
+    final updatedAt = (parsedUpdatedAt ?? DateTime.now()).toLocal();
     final condition = WeatherCondition.fromApi(json['condition'] as String?);
     final rainDetected = json['rain_detected'] as bool? ?? false;
     final temperatureC = (json['temperature_c'] as num?)?.toDouble() ?? 0;

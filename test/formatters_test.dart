@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:predict/core/utils/formatters.dart';
+import 'package:predict/shared/models/current_weather.dart';
 import 'package:predict/shared/models/enums.dart';
 
 void main() {
@@ -61,6 +62,24 @@ void main() {
         isNight: true,
       );
       expect(condition, WeatherCondition.nightClear);
+    });
+
+    test('morning WIB +07:00 timestamp with bright light resolves to sunny (not night)', () {
+      final weather = CurrentWeather.fromJson({
+        'station_id': 'STN-001',
+        'station_name': 'Stasiun Cuaca ESP32',
+        'is_online': true,
+        'updated_at': '2026-12-16T07:15:25+07:00',
+        'temperature_c': 25.8,
+        'humidity_pct': 60.5,
+        'pressure_hpa': 985.49,
+        'wind_speed_ms': 0.0,
+        'light_lux': 86959,
+        'rain_detected': false,
+        'rain_intensity_pct': 0,
+      });
+      expect(weather.updatedAt.isUtc, isFalse);
+      expect(weather.condition, WeatherCondition.sunny);
     });
   });
 }

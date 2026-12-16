@@ -114,7 +114,7 @@ class FirebaseWeatherRepository implements WeatherRepository {
                 current is Map<String, dynamic> ? current : const <String, dynamic>{};
             final updatedAt = DateTime.tryParse(
               currentMap['updated_at'] as String? ?? '',
-            );
+            )?.toLocal();
             final name =
                 currentMap['station_name'] as String? ?? 'Stasiun $stationId';
             final isOnline = updatedAt != null && _computeOnline(updatedAt);
@@ -216,7 +216,9 @@ class FirebaseWeatherRepository implements WeatherRepository {
       if (raw is Map<String, dynamic>) {
         for (final entry in raw.values) {
           if (entry is! Map<String, dynamic>) continue;
-          final ts = DateTime.tryParse(entry['updated_at'] as String? ?? '');
+          final ts = DateTime.tryParse(
+            entry['updated_at'] as String? ?? '',
+          )?.toLocal();
           if (ts == null) continue;
           if (ts.isBefore(cutoff)) continue;
           points.add(SensorPoint(time: ts, value: _extractParam(entry, param)));
@@ -234,8 +236,9 @@ class FirebaseWeatherRepository implements WeatherRepository {
           final cur = currentResp.data;
           if (cur is Map<String, dynamic>) {
             final ts =
-                DateTime.tryParse(cur['updated_at'] as String? ?? '') ??
-                DateTime.now();
+                (DateTime.tryParse(cur['updated_at'] as String? ?? '') ??
+                        DateTime.now())
+                    .toLocal();
             points.add(SensorPoint(time: ts, value: _extractParam(cur, param)));
           }
         } catch (_) {
