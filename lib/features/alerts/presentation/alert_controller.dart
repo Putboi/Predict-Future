@@ -6,9 +6,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../app/constants.dart';
 import '../../../app/providers.dart';
 import '../../../shared/models/current_weather.dart';
+import '../../settings/presentation/settings_controller.dart';
 import '../domain/alert_thresholds.dart';
 import '../domain/weather_alert.dart';
 import '../services/alert_engine.dart';
+import '../services/background_monitor_service.dart';
 import '../services/notification_service.dart';
 
 class AlertState {
@@ -45,18 +47,27 @@ final alertControllerProvider =
         ref.watch(sharedPreferencesProvider),
         ref.watch(notificationServiceProvider),
         ref.watch(alertEngineProvider),
+        ref.watch(backgroundMonitorServiceProvider),
+        ref,
       );
     });
 
 class AlertController extends StateNotifier<AlertState> {
-  AlertController(this._prefs, this._notifications, this._engine)
-    : super(const AlertState()) {
+  AlertController(
+    this._prefs,
+    this._notifications,
+    this._engine,
+    this._bgMonitor,
+    this._ref,
+  ) : super(const AlertState()) {
     _restore();
   }
 
   final SharedPreferences _prefs;
   final NotificationService _notifications;
   final AlertEngine _engine;
+  final BackgroundMonitorService _bgMonitor;
+  final Ref _ref;
 
   static const String _alertsKey = 'alert_history';
   static const String _thresholdsKey = 'alert_thresholds';
@@ -143,6 +154,12 @@ class AlertController extends StateNotifier<AlertState> {
   Future<void> updateThresholds(AlertThresholds thresholds) async {
     state = state.copyWith(thresholds: thresholds);
     await _prefs.setString(_thresholdsKey, jsonEncode(thresholds.toJson()));
+    final settings = _ref.read(settingsControllerProvider);
+    await _bgMonitor.syncConfig(
+      enabled: settings.notificationsEnabled && !settings.useMockData,
+      stationId: settings.selectedStationId,
+      thresholds: thresholds,
+    );
   }
 
   Future<void> markRead(String id) async {

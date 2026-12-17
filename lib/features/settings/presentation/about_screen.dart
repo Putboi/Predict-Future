@@ -225,10 +225,12 @@ class AboutScreen extends ConsumerWidget {
                               ),
                               child: Icon(
                                 i == 0
-                                    ? Icons.cloud_queue_rounded
+                                    ? Icons.verified_rounded
                                     : i == 1
-                                    ? Icons.satellite_alt_rounded
+                                    ? Icons.cloud_queue_rounded
                                     : i == 2
+                                    ? Icons.satellite_alt_rounded
+                                    : i == 3
                                     ? Icons.public_rounded
                                     : Icons.sensors_rounded,
                                 size: 18,

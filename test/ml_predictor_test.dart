@@ -15,12 +15,12 @@ void main() {
     predictor.loadFromJsonString(modelFile.readAsStringSync());
 
     final info = await predictor.getModelInfo();
-    expect(info.modelVersion, 'hybrid-gbdt-tembalang-v2');
+    expect(info.modelVersion, 'hybrid-gbdt-tembalang-wmo96839-v3');
     expect(info.hourlyRows, greaterThan(100000));
-    expect(info.sources.length, greaterThanOrEqualTo(3));
+    expect(info.sources.length, greaterThanOrEqualTo(4));
     expect(info.avgTempMae, lessThan(1.0));
     expect(info.avgRainAccuracy, greaterThan(0.80));
-    expect(info.avgRainRocAuc, greaterThan(0.88));
+    expect(info.avgRainRocAuc, greaterThan(0.90));
 
     final sampleCurrent = CurrentWeather(
       stationId: 'STN-001',
@@ -48,7 +48,7 @@ void main() {
       days: 7,
     );
     expect(daily.days.length, 7);
-    expect(daily.modelVersion, 'hybrid-gbdt-tembalang-v2');
+    expect(daily.modelVersion, 'hybrid-gbdt-tembalang-wmo96839-v3');
     for (final d in daily.days) {
       expect(d.tempMinC, lessThanOrEqualTo(d.tempAvgC));
       expect(d.tempAvgC, lessThanOrEqualTo(d.tempMaxC));

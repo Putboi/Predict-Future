@@ -12,6 +12,7 @@ import '../../../app/theme/app_typography.dart';
 import '../../../core/error/app_exception.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/weather_visuals.dart';
+import '../../../shared/data/bmkg_tembalang_service.dart';
 import '../../../shared/ml/weather_ml_predictor.dart';
 import '../../../shared/models/enums.dart';
 import '../../../shared/models/forecasts.dart';
@@ -133,6 +134,7 @@ class _ForecastScreenState extends ConsumerState<ForecastScreen>
         .watch(currentWeatherProvider(stationId))
         .valueOrNull;
     final modelInfoAsync = ref.watch(mlModelInfoProvider);
+    final bmkgAsync = ref.watch(bmkgTembalangProvider);
     final selectedXaiHorizon = ref.watch(selectedXaiHorizonProvider);
     final xaiAsync = ref.watch(
       mlExplanationProvider((
@@ -189,6 +191,7 @@ class _ForecastScreenState extends ConsumerState<ForecastScreen>
             child: _DailyTab(
               daysAsync: dailyAsync,
               modelInfoAsync: modelInfoAsync,
+              bmkgAsync: bmkgAsync,
               xaiAsync: xaiAsync,
               selectedXaiHorizon: selectedXaiHorizon,
               onXaiHorizonChanged: (day) {
@@ -222,6 +225,7 @@ class _DailyTab extends StatelessWidget {
   const _DailyTab({
     required this.daysAsync,
     required this.modelInfoAsync,
+    required this.bmkgAsync,
     required this.xaiAsync,
     required this.selectedXaiHorizon,
     required this.onXaiHorizonChanged,
@@ -232,6 +236,7 @@ class _DailyTab extends StatelessWidget {
 
   final AsyncValue<DailyForecastBundle> daysAsync;
   final AsyncValue<MlModelInfo> modelInfoAsync;
+  final AsyncValue<BmkgTembalangSnapshot?> bmkgAsync;
   final AsyncValue<MlPredictionExplanation?> xaiAsync;
   final int selectedXaiHorizon;
   final ValueChanged<int> onXaiHorizonChanged;
@@ -374,6 +379,19 @@ class _DailyTab extends StatelessWidget {
                 info: info,
                 onOpenWhatIf: onOpenWhatIf,
               ),
+              loading: () => const SizedBox.shrink(),
+              error: (_, _) => const SizedBox.shrink(),
+            ),
+            bmkgAsync.when(
+              data: (bmkg) => bmkg == null
+                  ? const SizedBox.shrink()
+                  : Padding(
+                      padding: const EdgeInsets.only(top: 16),
+                      child: _BmkgTembalangCard(
+                        snapshot: bmkg,
+                        temperatureUnit: settings.temperatureUnit,
+                      ),
+                    ),
               loading: () => const SizedBox.shrink(),
               error: (_, _) => const SizedBox.shrink(),
             ),
@@ -967,6 +985,165 @@ class _MetricChip extends StatelessWidget {
               fontWeight: FontWeight.w800,
               color: color,
               fontFeatures: AppTypography.tabular,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BmkgTembalangCard extends StatelessWidget {
+  const _BmkgTembalangCard({
+    required this.snapshot,
+    required this.temperatureUnit,
+  });
+
+  final BmkgTembalangSnapshot snapshot;
+  final TemperatureUnit temperatureUnit;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final brightness = theme.brightness;
+    final cur = snapshot.currentSlot;
+
+    return GlassCard(
+      padding: const EdgeInsets.all(14),
+      blur: false,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: AppColors.successOf(brightness).withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  Icons.verified_rounded,
+                  size: 20,
+                  color: AppColors.successOf(brightness),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Rujukan Resmi BMKG • Kel. Tembalang',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      '${snapshot.locationLabel} (${snapshot.adm4Code})',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: AppColors.textSecondary(brightness),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _MetricChip(
+                label: 'Kondisi',
+                value: cur.weatherDesc,
+                color: AppColors.primary(brightness),
+              ),
+              _MetricChip(
+                label: 'Suhu',
+                value: formatTemperature(cur.tempC, temperatureUnit),
+                color: parameterColor(SensorParameter.temperature),
+              ),
+              _MetricChip(
+                label: 'Lembap',
+                value: '${cur.humidityPct.toStringAsFixed(0)}%',
+                color: parameterColor(SensorParameter.humidity),
+              ),
+              _MetricChip(
+                label: 'Angin',
+                value: '${cur.windSpeedMs.toStringAsFixed(1)} m/s (${cur.windDir})',
+                color: parameterColor(SensorParameter.wind),
+              ),
+              _MetricChip(
+                label: 'Awan',
+                value: '${cur.cloudCoverPct}%',
+                color: AppColors.textSecondary(brightness),
+              ),
+            ],
+          ),
+          if (snapshot.upcomingSlots.length > 1) ...[
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 68,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: snapshot.upcomingSlots.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (context, index) {
+                  final slot = snapshot.upcomingSlots[index];
+                  return Container(
+                    width: 108,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.surfaceContainerHighest
+                          .withValues(alpha: 0.45),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          formatHourLabel(slot.localDatetime),
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.primary(brightness),
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${formatTemperature(slot.tempC, temperatureUnit)} • ${slot.humidityPct.toStringAsFixed(0)}%',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          slot.weatherDesc,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            fontSize: 10,
+                            color: AppColors.textSecondary(brightness),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+          const SizedBox(height: 8),
+          Text(
+            'Sumber: BMKG Republik Indonesia (api.bmkg.go.id)',
+            style: theme.textTheme.labelSmall?.copyWith(
+              fontSize: 10,
+              color: AppColors.textSecondary(brightness),
             ),
           ),
         ],

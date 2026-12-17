@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../core/update/update_dialog.dart';
 import '../features/alerts/presentation/alert_controller.dart';
+import '../features/settings/presentation/settings_controller.dart';
 import '../shared/widgets/app_bottom_nav.dart';
 import 'providers.dart';
 
@@ -30,8 +31,28 @@ class _AppShellState extends ConsumerState<AppShell> {
     if (!_checkedUpdateThisSession) {
       _checkedUpdateThisSession = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
+        _syncBackgroundMonitor();
         _checkForUpdateSilently();
       });
+    }
+  }
+
+  Future<void> _syncBackgroundMonitor() async {
+    try {
+      final settings = ref.read(settingsControllerProvider);
+      final thresholds = ref.read(alertControllerProvider).thresholds;
+      if (settings.notificationsEnabled && !settings.useMockData) {
+        await ref.read(notificationServiceProvider).requestPermission();
+      }
+      await ref
+          .read(backgroundMonitorServiceProvider)
+          .syncConfig(
+            enabled: settings.notificationsEnabled && !settings.useMockData,
+            stationId: settings.selectedStationId,
+            thresholds: thresholds,
+          );
+    } catch (_) {
+      // Abaikan di platform non-Android atau saat pengujian.
     }
   }
 

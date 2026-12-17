@@ -196,15 +196,16 @@ class SettingsScreen extends ConsumerWidget {
               children: [
                 SwitchListTile(
                   secondary: const Icon(Icons.notifications_active_outlined),
-                  title: const Text('Notifikasi lokal'),
+                  title: const Text('Notifikasi latar belakang (24 jam)'),
                   subtitle: const Text(
-                    'Kirim notifikasi saat ambang batas terlewati',
+                    'Tetap memantau ESP32 & kirim peringatan walau aplikasi ditutup',
                   ),
                   value: settings.notificationsEnabled,
                   onChanged: (value) async {
                     await controller.setNotificationsEnabled(value);
+                    var granted = true;
                     if (value) {
-                      final granted = await ref
+                      granted = await ref
                           .read(notificationServiceProvider)
                           .requestPermission();
                       if (!granted && context.mounted) {
@@ -217,6 +218,63 @@ class SettingsScreen extends ConsumerWidget {
                         );
                       }
                     }
+                    final thresholds = ref
+                        .read(alertControllerProvider)
+                        .thresholds;
+                    await ref
+                        .read(backgroundMonitorServiceProvider)
+                        .syncConfig(
+                          enabled: value && !settings.useMockData,
+                          stationId: settings.selectedStationId,
+                          thresholds: thresholds,
+                        );
+                    if (value && granted && context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Pemantauan latar belakang aktif! Notifikasi tetap muncul walau aplikasi ditutup.',
+                          ),
+                        ),
+                      );
+                    }
+                  },
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.notification_add_outlined),
+                  title: const Text('Tes notifikasi latar belakang'),
+                  subtitle: const Text(
+                    'Tunda 8 detik — tutup aplikasi sekarang untuk menguji',
+                  ),
+                  trailing: const Icon(Icons.send_rounded, size: 18),
+                  onTap: () async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    await ref
+                        .read(notificationServiceProvider)
+                        .requestPermission();
+                    final thresholds = ref
+                        .read(alertControllerProvider)
+                        .thresholds;
+                    final bg = ref.read(backgroundMonitorServiceProvider);
+                    await bg.syncConfig(
+                      enabled: true,
+                      stationId: settings.selectedStationId,
+                      thresholds: thresholds,
+                    );
+                    final scheduled = await bg.scheduleTestAlert(
+                      delaySeconds: 8,
+                    );
+                    if (!context.mounted) return;
+                    messenger.showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          scheduled
+                              ? 'Tes notifikasi dijadwalkan (8 detik)! Silakan tutup aplikasi sekarang untuk melihat notifikasi muncul di latar belakang.'
+                              : 'Fitur pemantauan latar belakang hanya tersedia di perangkat Android.',
+                        ),
+                        duration: const Duration(seconds: 5),
+                      ),
+                    );
                   },
                 ),
                 const Divider(height: 1),
@@ -268,6 +326,16 @@ class SettingsScreen extends ConsumerWidget {
                   onChanged: (liveEnabled) async {
                     await controller.setUseMockData(!liveEnabled);
                     final stationId = settings.selectedStationId;
+                    final thresholds = ref
+                        .read(alertControllerProvider)
+                        .thresholds;
+                    await ref
+                        .read(backgroundMonitorServiceProvider)
+                        .syncConfig(
+                          enabled: settings.notificationsEnabled && liveEnabled,
+                          stationId: stationId,
+                          thresholds: thresholds,
+                        );
                     ref.invalidate(currentWeatherProvider(stationId));
                     ref.invalidate(
                       hourlyForecastProvider((stationId: stationId, hours: 24)),

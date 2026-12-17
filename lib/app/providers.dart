@@ -5,9 +5,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/config/env.dart';
 import '../core/update/app_updater.dart';
+import '../features/alerts/services/background_monitor_service.dart';
 import '../features/auth/data/auth_repository.dart';
 import '../features/settings/data/settings_repository.dart';
 import '../features/settings/presentation/settings_controller.dart';
+import '../shared/data/bmkg_tembalang_service.dart';
 import '../shared/data/firebase_weather_repository.dart';
 import '../shared/data/mock_weather_repository.dart';
 import '../shared/data/remote_weather_repository.dart';
@@ -71,6 +73,22 @@ final weatherMlPredictorProvider = Provider<WeatherMlPredictor>((ref) {
 
 final appUpdaterServiceProvider = Provider<AppUpdaterService>((ref) {
   return AppUpdaterService();
+});
+
+final backgroundMonitorServiceProvider = Provider<BackgroundMonitorService>((
+  ref,
+) {
+  return const BackgroundMonitorService();
+});
+
+final bmkgTembalangServiceProvider = Provider<BmkgTembalangService>((ref) {
+  return BmkgTembalangService();
+});
+
+final bmkgTembalangProvider = FutureProvider<BmkgTembalangSnapshot?>((
+  ref,
+) async {
+  return ref.watch(bmkgTembalangServiceProvider).fetchTembalang();
 });
 
 final mlModelInfoProvider = FutureProvider<MlModelInfo>((ref) async {
