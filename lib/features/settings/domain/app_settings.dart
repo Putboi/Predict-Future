@@ -14,6 +14,8 @@ class AppSettings {
     this.selectedStationId = AppConstants.defaultStationId,
     this.refreshIntervalSec = 5,
     this.useMockData = Env.useMock,
+    this.accuWeatherApiKey = '',
+    this.simulateAccuWeatherQuotaExceeded = false,
   });
 
   final TemperatureUnit temperatureUnit;
@@ -24,6 +26,8 @@ class AppSettings {
   final String selectedStationId;
   final int refreshIntervalSec;
   final bool useMockData;
+  final String accuWeatherApiKey;
+  final bool simulateAccuWeatherQuotaExceeded;
 
   factory AppSettings.fromJson(Map<String, dynamic> json) {
     return AppSettings(
@@ -43,6 +47,9 @@ class AppSettings {
           AppConstants.defaultStationId,
       refreshIntervalSec: (json['refresh_interval_sec'] as num?)?.toInt() ?? 5,
       useMockData: json['use_mock_data'] as bool? ?? Env.useMock,
+      accuWeatherApiKey: json['accuweather_api_key'] as String? ?? '',
+      simulateAccuWeatherQuotaExceeded:
+          json['simulate_accuweather_quota_exceeded'] as bool? ?? false,
     );
   }
 
@@ -55,6 +62,8 @@ class AppSettings {
     'selected_station_id': selectedStationId,
     'refresh_interval_sec': refreshIntervalSec,
     'use_mock_data': useMockData,
+    'accuweather_api_key': accuWeatherApiKey,
+    'simulate_accuweather_quota_exceeded': simulateAccuWeatherQuotaExceeded,
   };
 
   AppSettings copyWith({
@@ -66,6 +75,8 @@ class AppSettings {
     String? selectedStationId,
     int? refreshIntervalSec,
     bool? useMockData,
+    String? accuWeatherApiKey,
+    bool? simulateAccuWeatherQuotaExceeded,
   }) {
     return AppSettings(
       temperatureUnit: temperatureUnit ?? this.temperatureUnit,
@@ -76,6 +87,10 @@ class AppSettings {
       selectedStationId: selectedStationId ?? this.selectedStationId,
       refreshIntervalSec: refreshIntervalSec ?? this.refreshIntervalSec,
       useMockData: useMockData ?? this.useMockData,
+      accuWeatherApiKey: accuWeatherApiKey ?? this.accuWeatherApiKey,
+      simulateAccuWeatherQuotaExceeded:
+          simulateAccuWeatherQuotaExceeded ??
+          this.simulateAccuWeatherQuotaExceeded,
     );
   }
 }

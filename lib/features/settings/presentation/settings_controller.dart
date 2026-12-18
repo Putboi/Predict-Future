@@ -45,4 +45,10 @@ class SettingsController extends StateNotifier<AppSettings> {
 
   Future<void> setUseMockData(bool useMock) =>
       _persist(state.copyWith(useMockData: useMock));
+
+  Future<void> setAccuWeatherApiKey(String apiKey) =>
+      _persist(state.copyWith(accuWeatherApiKey: apiKey.trim()));
+
+  Future<void> setSimulateAccuWeatherQuotaExceeded(bool simulate) =>
+      _persist(state.copyWith(simulateAccuWeatherQuotaExceeded: simulate));
 }

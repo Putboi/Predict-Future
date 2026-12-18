@@ -486,6 +486,115 @@ class SettingsScreen extends ConsumerWidget {
                       ),
                     ),
                   ],
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: Icon(
+                      settings.accuWeatherApiKey.isNotEmpty
+                          ? Icons.wb_sunny_rounded
+                          : Icons.shield_outlined,
+                      color: theme.colorScheme.primary,
+                    ),
+                    title: const Text('API Key AccuWeather (Opsional)'),
+                    subtitle: Text(
+                      settings.accuWeatherApiKey.isEmpty
+                          ? 'Kosong — otomatis pakai BMKG RI & Open-Meteo (100% gratis)'
+                          : 'Terpasang (${settings.accuWeatherApiKey.length} karakter) • Auto-fallback BMKG RI siaga',
+                    ),
+                    trailing: const Icon(Icons.edit_outlined, size: 18),
+                    onTap: () async {
+                      final textCtrl = TextEditingController(
+                        text: settings.accuWeatherApiKey,
+                      );
+                      final saved = await showDialog<String>(
+                        context: context,
+                        builder: (dialogContext) => AlertDialog(
+                          title: const Text('API Key AccuWeather (Opsional)'),
+                          content: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Opsional untuk rujukan pembanding AccuWeather Tembalang. '
+                                'Jika dikosongkan atau kuota gratisnya habis (50 req/hari), '
+                                'aplikasi tetap berjalan normal dengan BMKG RI, Open-Meteo, '
+                                'dan Model AI On-Device.',
+                                style: TextStyle(fontSize: 12.5, height: 1.45),
+                              ),
+                              const SizedBox(height: 12),
+                              TextField(
+                                controller: textCtrl,
+                                decoration: const InputDecoration(
+                                  labelText: 'AccuWeather API Key',
+                                  hintText: 'Biarkan kosong untuk mode tanpa API',
+                                  border: OutlineInputBorder(),
+                                ),
+                                autocorrect: false,
+                              ),
+                            ],
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () =>
+                                  Navigator.of(dialogContext).pop(''),
+                              child: const Text('Kosongkan'),
+                            ),
+                            TextButton(
+                              onPressed: () =>
+                                  Navigator.of(dialogContext).pop(),
+                              child: const Text('Batal'),
+                            ),
+                            FilledButton(
+                              onPressed: () => Navigator.of(
+                                dialogContext,
+                              ).pop(textCtrl.text.trim()),
+                              child: const Text('Simpan'),
+                            ),
+                          ],
+                        ),
+                      );
+                      textCtrl.dispose();
+                      if (saved == null) return;
+                      await controller.setAccuWeatherApiKey(saved);
+                      ref.invalidate(externalWeatherReferenceProvider);
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              saved.isEmpty
+                                  ? 'AccuWeather dinonaktifkan — rujukan otomatis memakai BMKG RI Tembalang.'
+                                  : 'API key AccuWeather disimpan dengan auto-fallback BMKG RI aktif.',
+                            ),
+                          ),
+                        );
+                      }
+                    },
+                  ),
+                  const Divider(height: 1),
+                  SwitchListTile(
+                    secondary: const Icon(Icons.swap_horiz_rounded),
+                    title: const Text('Simulasi kuota AccuWeather habis'),
+                    subtitle: const Text(
+                      'Uji demo failover otomatis ke BMKG RI & Model Lokal tanpa gangguan',
+                    ),
+                    value: settings.simulateAccuWeatherQuotaExceeded,
+                    onChanged: (value) async {
+                      await controller.setSimulateAccuWeatherQuotaExceeded(
+                        value,
+                      );
+                      ref.invalidate(externalWeatherReferenceProvider);
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              value
+                                  ? 'Simulasi kuota AccuWeather habis aktif — buka tab Prakiraan untuk melihat auto-fallback ke BMKG RI.'
+                                  : 'Simulasi kuota AccuWeather habis dimatikan.',
+                            ),
+                          ),
+                        );
+                      }
+                    },
+                  ),
                 ],
               ),
               loading: () => const Padding(
@@ -496,7 +605,7 @@ class SettingsScreen extends ConsumerWidget {
                 leading: const Icon(Icons.psychology_rounded),
                 title: const Text('Hybrid Linear-Boosted GBDT'),
                 subtitle: const Text(
-                  'Tembalang, Semarang (Open-Meteo 214m + NASA POWER + NOAA ONI)',
+                  'Tembalang, Semarang (BMKG WMO 96839 + Open-Meteo 214 m • Gratis tanpa API)',
                 ),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () => context.push('/about'),

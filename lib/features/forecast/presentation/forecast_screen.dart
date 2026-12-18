@@ -12,7 +12,7 @@ import '../../../app/theme/app_typography.dart';
 import '../../../core/error/app_exception.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/weather_visuals.dart';
-import '../../../shared/data/bmkg_tembalang_service.dart';
+import '../../../shared/data/external_weather_reference_service.dart';
 import '../../../shared/ml/weather_ml_predictor.dart';
 import '../../../shared/models/enums.dart';
 import '../../../shared/models/forecasts.dart';
@@ -58,6 +58,7 @@ class _ForecastScreenState extends ConsumerState<ForecastScreen>
       ref.invalidate(daily);
       await ref.read(daily.future);
       ref.invalidate(hourlyForecastProvider((stationId: stationId, hours: 48)));
+      ref.invalidate(externalWeatherReferenceProvider);
     } catch (_) {
       // Provider error state is rendered in the body.
     }
@@ -134,7 +135,7 @@ class _ForecastScreenState extends ConsumerState<ForecastScreen>
         .watch(currentWeatherProvider(stationId))
         .valueOrNull;
     final modelInfoAsync = ref.watch(mlModelInfoProvider);
-    final bmkgAsync = ref.watch(bmkgTembalangProvider);
+    final extRefAsync = ref.watch(externalWeatherReferenceProvider);
     final selectedXaiHorizon = ref.watch(selectedXaiHorizonProvider);
     final xaiAsync = ref.watch(
       mlExplanationProvider((
@@ -191,7 +192,7 @@ class _ForecastScreenState extends ConsumerState<ForecastScreen>
             child: _DailyTab(
               daysAsync: dailyAsync,
               modelInfoAsync: modelInfoAsync,
-              bmkgAsync: bmkgAsync,
+              extRefAsync: extRefAsync,
               xaiAsync: xaiAsync,
               selectedXaiHorizon: selectedXaiHorizon,
               onXaiHorizonChanged: (day) {
@@ -225,7 +226,7 @@ class _DailyTab extends StatelessWidget {
   const _DailyTab({
     required this.daysAsync,
     required this.modelInfoAsync,
-    required this.bmkgAsync,
+    required this.extRefAsync,
     required this.xaiAsync,
     required this.selectedXaiHorizon,
     required this.onXaiHorizonChanged,
@@ -236,7 +237,7 @@ class _DailyTab extends StatelessWidget {
 
   final AsyncValue<DailyForecastBundle> daysAsync;
   final AsyncValue<MlModelInfo> modelInfoAsync;
-  final AsyncValue<BmkgTembalangSnapshot?> bmkgAsync;
+  final AsyncValue<ExternalWeatherReference> extRefAsync;
   final AsyncValue<MlPredictionExplanation?> xaiAsync;
   final int selectedXaiHorizon;
   final ValueChanged<int> onXaiHorizonChanged;
@@ -382,16 +383,14 @@ class _DailyTab extends StatelessWidget {
               loading: () => const SizedBox.shrink(),
               error: (_, _) => const SizedBox.shrink(),
             ),
-            bmkgAsync.when(
-              data: (bmkg) => bmkg == null
-                  ? const SizedBox.shrink()
-                  : Padding(
-                      padding: const EdgeInsets.only(top: 16),
-                      child: _BmkgTembalangCard(
-                        snapshot: bmkg,
-                        temperatureUnit: settings.temperatureUnit,
-                      ),
-                    ),
+            extRefAsync.when(
+              data: (extRef) => Padding(
+                padding: const EdgeInsets.only(top: 16),
+                child: _ExternalReferenceCard(
+                  reference: extRef,
+                  temperatureUnit: settings.temperatureUnit,
+                ),
+              ),
               loading: () => const SizedBox.shrink(),
               error: (_, _) => const SizedBox.shrink(),
             ),
@@ -993,20 +992,32 @@ class _MetricChip extends StatelessWidget {
   }
 }
 
-class _BmkgTembalangCard extends StatelessWidget {
-  const _BmkgTembalangCard({
-    required this.snapshot,
+class _ExternalReferenceCard extends StatelessWidget {
+  const _ExternalReferenceCard({
+    required this.reference,
     required this.temperatureUnit,
   });
 
-  final BmkgTembalangSnapshot snapshot;
+  final ExternalWeatherReference reference;
   final TemperatureUnit temperatureUnit;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final brightness = theme.brightness;
-    final cur = snapshot.currentSlot;
+    final cur = reference.currentSlot;
+    final accentColor = switch (reference.activeSource) {
+      ExternalWeatherSource.accuWeather => const Color(0xFFEA580C),
+      ExternalWeatherSource.bmkgTembalang => AppColors.successOf(brightness),
+      ExternalWeatherSource.openMeteoTembalang => AppColors.primary(brightness),
+      ExternalWeatherSource.onDeviceOnly => AppColors.warningOf(brightness),
+    };
+    final iconData = switch (reference.activeSource) {
+      ExternalWeatherSource.accuWeather => Icons.wb_sunny_rounded,
+      ExternalWeatherSource.bmkgTembalang => Icons.verified_rounded,
+      ExternalWeatherSource.openMeteoTembalang => Icons.public_rounded,
+      ExternalWeatherSource.onDeviceOnly => Icons.memory_rounded,
+    };
 
     return GlassCard(
       padding: const EdgeInsets.all(14),
@@ -1020,14 +1031,10 @@ class _BmkgTembalangCard extends StatelessWidget {
                 width: 34,
                 height: 34,
                 decoration: BoxDecoration(
-                  color: AppColors.successOf(brightness).withValues(alpha: 0.14),
+                  color: accentColor.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(
-                  Icons.verified_rounded,
-                  size: 20,
-                  color: AppColors.successOf(brightness),
-                ),
+                child: Icon(iconData, size: 20, color: accentColor),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -1035,13 +1042,13 @@ class _BmkgTembalangCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Rujukan Resmi BMKG • Kel. Tembalang',
+                      reference.activeSource.title,
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                     Text(
-                      '${snapshot.locationLabel} (${snapshot.adm4Code})',
+                      reference.locationLabel,
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: AppColors.textSecondary(brightness),
                       ),
@@ -1049,50 +1056,115 @@ class _BmkgTembalangCard extends StatelessWidget {
                   ],
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              _MetricChip(
-                label: 'Kondisi',
-                value: cur.weatherDesc,
-                color: AppColors.primary(brightness),
-              ),
-              _MetricChip(
-                label: 'Suhu',
-                value: formatTemperature(cur.tempC, temperatureUnit),
-                color: parameterColor(SensorParameter.temperature),
-              ),
-              _MetricChip(
-                label: 'Lembap',
-                value: '${cur.humidityPct.toStringAsFixed(0)}%',
-                color: parameterColor(SensorParameter.humidity),
-              ),
-              _MetricChip(
-                label: 'Angin',
-                value: '${cur.windSpeedMs.toStringAsFixed(1)} m/s (${cur.windDir})',
-                color: parameterColor(SensorParameter.wind),
-              ),
-              _MetricChip(
-                label: 'Awan',
-                value: '${cur.cloudCoverPct}%',
-                color: AppColors.textSecondary(brightness),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: accentColor.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Text(
+                  reference.activeSource.shortLabel,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: accentColor,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 10,
+                  ),
+                ),
               ),
             ],
           ),
-          if (snapshot.upcomingSlots.length > 1) ...[
+          if (reference.fallbackNotice != null) ...[
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color:
+                    (reference.accuWeatherStatus.isQuotaExhausted
+                            ? AppColors.warningOf(brightness)
+                            : AppColors.primary(brightness))
+                        .withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color:
+                      (reference.accuWeatherStatus.isQuotaExhausted
+                              ? AppColors.warningOf(brightness)
+                              : AppColors.primary(brightness))
+                          .withValues(alpha: 0.25),
+                ),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    reference.accuWeatherStatus.isQuotaExhausted
+                        ? Icons.swap_horiz_rounded
+                        : Icons.shield_outlined,
+                    size: 16,
+                    color: reference.accuWeatherStatus.isQuotaExhausted
+                        ? AppColors.warningOf(brightness)
+                        : AppColors.primary(brightness),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      reference.fallbackNotice!,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        height: 1.38,
+                        color: theme.colorScheme.onSurface,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          if (cur != null) ...[
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _MetricChip(
+                  label: 'Kondisi',
+                  value: cur.weatherDesc,
+                  color: AppColors.primary(brightness),
+                ),
+                _MetricChip(
+                  label: 'Suhu',
+                  value: formatTemperature(cur.tempC, temperatureUnit),
+                  color: parameterColor(SensorParameter.temperature),
+                ),
+                _MetricChip(
+                  label: 'Lembap',
+                  value: '${cur.humidityPct.toStringAsFixed(0)}%',
+                  color: parameterColor(SensorParameter.humidity),
+                ),
+                _MetricChip(
+                  label: 'Angin',
+                  value: cur.windDir == '-'
+                      ? '${cur.windSpeedMs.toStringAsFixed(1)} m/s'
+                      : '${cur.windSpeedMs.toStringAsFixed(1)} m/s (${cur.windDir})',
+                  color: parameterColor(SensorParameter.wind),
+                ),
+                _MetricChip(
+                  label: 'Awan',
+                  value: '${cur.cloudCoverPct}%',
+                  color: AppColors.textSecondary(brightness),
+                ),
+              ],
+            ),
+          ],
+          if (reference.upcomingSlots.length > 1) ...[
             const SizedBox(height: 12),
             SizedBox(
               height: 68,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
-                itemCount: snapshot.upcomingSlots.length,
+                itemCount: reference.upcomingSlots.length,
                 separatorBuilder: (_, _) => const SizedBox(width: 8),
                 itemBuilder: (context, index) {
-                  final slot = snapshot.upcomingSlots[index];
+                  final slot = reference.upcomingSlots[index];
                   return Container(
                     width: 108,
                     padding: const EdgeInsets.symmetric(
@@ -1140,7 +1212,7 @@ class _BmkgTembalangCard extends StatelessWidget {
           ],
           const SizedBox(height: 8),
           Text(
-            'Sumber: BMKG Republik Indonesia (api.bmkg.go.id)',
+            reference.sourceAttribution,
             style: theme.textTheme.labelSmall?.copyWith(
               fontSize: 10,
               color: AppColors.textSecondary(brightness),

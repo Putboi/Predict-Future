@@ -21,12 +21,12 @@ class AboutScreen extends ConsumerWidget {
 
   static const _features = [
     'Monitoring live ESP32 tiap 5 detik via Firebase Realtime Database',
+    'Notifikasi latar belakang 24 jam (tetap muncul walau aplikasi ditutup)',
     'Micro-Storm Fusion Radar: deteksi dini badai lokal dari fusi 5 sensor ESP32',
-    'Prediksi 7 hari & 48 jam on-device dengan Hybrid Linear-Boosted GBDT',
-    'Explainable AI (XAI): transparansi kontribusi tiap sensor terhadap prediksi ML',
-    'Lab Simulasi "What-If" interaktif untuk menguji respons model ML secara live',
-    'Grafik riwayat multi-parameter + ekspor CSV langsung ke clipboard',
-    'In-App Auto-Updater via GitHub Releases + Firebase Realtime Database',
+    'Prediksi 7 hari & 48 jam on-device dengan Hybrid Linear-Boosted GBDT (2 dataset gratis tanpa API)',
+    'Rujukan AccuWeather (opsional) dengan Auto-Fallback ke BMKG RI Kel. Tembalang & Open-Meteo',
+    'Explainable AI (XAI) & Lab Simulasi "What-If" interaktif real-time',
+    'Grafik riwayat multi-parameter + ekspor CSV & In-App Auto-Updater via GitHub Releases',
   ];
 
   @override
@@ -280,8 +280,8 @@ class AboutScreen extends ConsumerWidget {
               ),
               error: (_, _) => const ListTile(
                 leading: Icon(Icons.dataset_outlined),
-                title: Text('Multi-Source Tembalang (Open-Meteo + NASA POWER + NOAA ONI)'),
-                subtitle: Text('Tembalang, Semarang (2015–2026)'),
+                title: Text('Opsi A: BMKG WMO 96839 + Open-Meteo ERA5 Tembalang 214 m'),
+                subtitle: Text('100% Gratis tanpa API key • Auto-Fallback Rujukan AccuWeather → BMKG RI'),
               ),
             ),
           ),

@@ -10,6 +10,7 @@ import '../features/auth/data/auth_repository.dart';
 import '../features/settings/data/settings_repository.dart';
 import '../features/settings/presentation/settings_controller.dart';
 import '../shared/data/bmkg_tembalang_service.dart';
+import '../shared/data/external_weather_reference_service.dart';
 import '../shared/data/firebase_weather_repository.dart';
 import '../shared/data/mock_weather_repository.dart';
 import '../shared/data/remote_weather_repository.dart';
@@ -90,6 +91,28 @@ final bmkgTembalangProvider = FutureProvider<BmkgTembalangSnapshot?>((
 ) async {
   return ref.watch(bmkgTembalangServiceProvider).fetchTembalang();
 });
+
+final externalWeatherReferenceServiceProvider =
+    Provider<ExternalWeatherReferenceService>((ref) {
+      return ExternalWeatherReferenceService(
+        bmkgService: ref.watch(bmkgTembalangServiceProvider),
+        prefs: ref.watch(sharedPreferencesProvider),
+      );
+    });
+
+/// Rujukan cuaca eksternal multi-sumber tangguh:
+/// AccuWeather (opsional) -> BMKG RI Kel. Tembalang -> Open-Meteo -> On-Device AI.
+final externalWeatherReferenceProvider =
+    FutureProvider<ExternalWeatherReference>((ref) async {
+      final settings = ref.watch(settingsControllerProvider);
+      return ref
+          .watch(externalWeatherReferenceServiceProvider)
+          .fetchTembalangReference(
+            accuWeatherApiKey: settings.accuWeatherApiKey,
+            simulateAccuWeatherQuotaExceeded:
+                settings.simulateAccuWeatherQuotaExceeded,
+          );
+    });
 
 final mlModelInfoProvider = FutureProvider<MlModelInfo>((ref) async {
   return ref.watch(weatherMlPredictorProvider).getModelInfo();

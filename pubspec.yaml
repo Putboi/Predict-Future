@@ -1,7 +1,7 @@
 ﻿name: predict
 description: "Predict Future - IoT & AI Weather Forecasting App."
 publish_to: 'none'
-version: 1.4.0+8
+version: 1.5.0+9
 
 environment:
   sdk: ^3.13.5

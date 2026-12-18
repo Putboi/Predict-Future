@@ -111,8 +111,8 @@ class MlPredictionExplanation {
 
 /// Predictor Machine Learning on-device berbasis Hybrid Linear-Boosted GBDT
 /// (50% Regularized Ridge/Logistic + 50% Stochastic GBDT) yang dilatih dari
-/// fusi multi-dataset Tembalang, Semarang 2015–2026 (Open-Meteo 214 m +
-/// NASA POWER + NOAA ONI; 104.688 baris per jam).
+/// 2 dataset terbuka resmi gratis tanpa API key (BMKG WMO 96839 Semarang +
+/// Open-Meteo ERA5 Tembalang 214 m; 104.688 baris per jam, 2015–2026).
 ///
 /// Model dijalankan 100% di dalam aplikasi Flutter (tanpa server backend)
 /// menggunakan input 5 sensor real-time ESP32 dari Firebase Realtime Database.
@@ -163,7 +163,7 @@ class WeatherMlPredictor {
       trainedAt: model['trained_at'] as String? ?? '-',
       datasetSource:
           dataset['source'] as String? ??
-          'Multi-Source Fusion Tembalang (Open-Meteo 214m + NASA POWER + NOAA ONI)',
+          'Opsi A — BMKG WMO 96839 + Open-Meteo ERA5 Tembalang 214 m (Gratis Tanpa API)',
       datasetLocation:
           dataset['location'] as String? ??
           'Tembalang, Semarang (-7.052°S, 110.440°E, 214 mdpl)',
@@ -575,9 +575,9 @@ class WeatherMlPredictor {
         indices: const [8],
       ),
       (
-        name: 'Pola Musim & ENSO (ONI)',
+        name: 'Pola Musim Tembalang',
         sensor: 'Kalender',
-        reading: 'Bulan ${now.month} (ONI ${defaultOni >= 0 ? '+' : ''}${defaultOni.toStringAsFixed(1)})',
+        reading: 'Bulan ${now.month}',
         indices: const [12, 13, 14],
       ),
     ];
